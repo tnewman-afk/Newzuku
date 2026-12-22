@@ -1385,7 +1385,7 @@ fun SettingsScreen(
                             supportingContent = { Text(context.packageName) }
                         )
                     }
-                    item {
+                    if (UpdateHelper.hasUpdateSource) item {
                         SegmentedListItem(
                             centerSlots = true,
                             leadingContent = { SettingsIcon(Icons.Outlined.SystemUpdate) },

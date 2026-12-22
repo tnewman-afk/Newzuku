@@ -36,7 +36,7 @@ public final class ServerWatchdog {
     private static final Logger LOGGER = new Logger("ServerWatchdog");
 
     /** How often the main thread says it is still there. */
-    private static final long BEAT_INTERVAL_MS = 5_000;
+    private static final long BEAT_INTERVAL_MS = 15_000;
 
     /**
      * How long the main thread may stay silent before this process is considered stuck.
@@ -48,7 +48,10 @@ public final class ServerWatchdog {
     private static final long HANG_TIMEOUT_MS = 60_000;
 
     /** How often both questions are asked. */
-    private static final long CHECK_INTERVAL_MS = 5_000;
+    private static final long CHECK_INTERVAL_MS = 15_000;
+
+    /** How long a main thread that looks stuck is given to prove otherwise. */
+    private static final long CONFIRM_MS = 10_000;
 
     /**
      * The system services this process cannot work without.
@@ -116,7 +119,7 @@ public final class ServerWatchdog {
                     }
 
                     long silentFor = SystemClock.uptimeMillis() - lastBeat;
-                    if (silentFor > HANG_TIMEOUT_MS) {
+                    if (silentFor > HANG_TIMEOUT_MS && !answersWithin(CONFIRM_MS)) {
                         logHang(silentFor);
                         die();
                         return;
@@ -134,6 +137,27 @@ public final class ServerWatchdog {
         }, "server-watchdog");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    /**
+     * Asks the main thread once more, directly.
+     *
+     * A process that was itself held back - frozen, or starved while the phone was busy - comes
+     * back with an old beat and a healthy looper, and whichever thread is scheduled first decides
+     * what that looks like. Ending the server there broke every connected app over nothing.
+     */
+    private static boolean answersWithin(long timeoutMs) {
+        Handler h = handler;
+        if (h == null) {
+            return true;
+        }
+        java.util.concurrent.CountDownLatch answered = new java.util.concurrent.CountDownLatch(1);
+        h.postAtFrontOfQueue(answered::countDown);
+        try {
+            return answered.await(timeoutMs, java.util.concurrent.TimeUnit.MILLISECONDS);
+        } catch (InterruptedException e) {
+            return true;
+        }
     }
 
     /** Stops watching, for the exits that are meant to happen. */

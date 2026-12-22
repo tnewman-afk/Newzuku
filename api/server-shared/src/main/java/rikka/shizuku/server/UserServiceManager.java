@@ -47,6 +47,21 @@ public abstract class UserServiceManager {
     public UserServiceManager() {
     }
 
+    /**
+     * What a record is kept under.
+     *
+     * The user is part of it. Without it, the copy of an app in a work profile or in a dual-apps
+     * space was handed the service process that belongs to the other copy - its data, its uid - and
+     * unbinding in one of them stopped the service of both.
+     */
+    private static String recordKey(int userId, String packageName, String tagOrClass) {
+        return packageKey(userId, packageName) + ":" + tagOrClass;
+    }
+
+    private static String packageKey(int userId, String packageName) {
+        return userId == 0 ? packageName : userId + "/" + packageName;
+    }
+
     public PackageInfo ensureCallingPackageForUserService(String packageName, int appId, int userId) {
         @SuppressLint("UnsafeOptInUsageError")
         PackageInfo packageInfo = PackageManagerApis.getPackageInfoNoThrow(packageName, 0x00002000 /*PackageManager.MATCH_UNINSTALLED_PACKAGES*/, userId);
@@ -72,7 +87,7 @@ public abstract class UserServiceManager {
 
         String className = Objects.requireNonNull(componentName.getClassName(), "class is null");
         String tag = options.getString(USER_SERVICE_ARG_TAG);
-        String key = packageName + ":" + (tag != null ? tag : className);
+        String key = recordKey(userId, packageName, tag != null ? tag : className);
 
         // API < 13.1.4 will not send USER_SERVICE_ARG_REMOVE, true by default
         boolean remove = true;
@@ -87,6 +102,7 @@ public abstract class UserServiceManager {
                 removeUserServiceLocked(record);
             } else {
                 record.callbacks.unregister(conn);
+                record.watchOwner(conn);
             }
         }
         return 0;
@@ -94,6 +110,12 @@ public abstract class UserServiceManager {
 
     private void removeUserServiceLocked(UserServiceRecord record) {
         if (userServiceRecords.values().remove(record)) {
+            // Out of the package's list as well. It only ever grew, so an app that starts its
+            // service again and again left every earlier record in it, callbacks and all.
+            for (List<UserServiceRecord> list : new ArrayList<>(packageUserServiceRecords.values())) {
+                list.remove(record);
+            }
+            packageUserServiceRecords.values().removeIf(List::isEmpty);
             record.destroy();
             onUserServiceRecordRemoved(record);
         }
@@ -121,7 +143,7 @@ public abstract class UserServiceManager {
         boolean noCreate = options.getBoolean(USER_SERVICE_ARG_NO_CREATE, false);
         boolean daemon = options.getBoolean(USER_SERVICE_ARG_DAEMON, true);
         boolean use32Bits = options.getBoolean(USER_SERVICE_ARG_USE_32_BIT_APP_PROCESS, false);
-        String key = packageName + ":" + (tag != null ? tag : className);
+        String key = recordKey(userId, packageName, tag != null ? tag : className);
 
         synchronized (this) {
             UserServiceRecord record = getUserServiceRecordLocked(key);
@@ -146,7 +168,7 @@ public abstract class UserServiceManager {
                     return 1;
                 }
             } else {
-                UserServiceRecord newRecord = createUserServiceRecordIfNeededLocked(record, key, versionCode, daemon, packageInfo);
+                UserServiceRecord newRecord = createUserServiceRecordIfNeededLocked(record, key, userId, versionCode, daemon, packageInfo);
                 newRecord.callbacks.register(conn);
 
                 if (newRecord.service != null && newRecord.service.pingBinder()) {
@@ -168,7 +190,7 @@ public abstract class UserServiceManager {
     }
 
     private UserServiceRecord createUserServiceRecordIfNeededLocked(
-            UserServiceRecord record, String key, int versionCode, boolean daemon, PackageInfo packageInfo) {
+            UserServiceRecord record, String key, int userId, int versionCode, boolean daemon, PackageInfo packageInfo) {
 
         if (record != null) {
             if (record.versionCode != versionCode) {
@@ -197,11 +219,11 @@ public abstract class UserServiceManager {
             }
         };
 
-        String packageName = packageInfo.packageName;
-        List<UserServiceRecord> list = packageUserServiceRecords.get(packageName);
+        String packageKey = packageKey(userId, packageInfo.packageName);
+        List<UserServiceRecord> list = packageUserServiceRecords.get(packageKey);
         if (list == null) {
             list = Collections.synchronizedList(new ArrayList<>());
-            packageUserServiceRecords.put(packageName, list);
+            packageUserServiceRecords.put(packageKey, list);
         }
         list.add(record);
 
@@ -219,6 +241,11 @@ public abstract class UserServiceManager {
         LOGGER.v("Starting process for service record %s (%s)...", key, token);
 
         String cmd = getUserServiceStartCmd(record, key, token, packageName, classname, processNameSuffix, callingUid, use32Bits && AbiUtil.has32Bit(), debug);
+
+        // Nothing may be thrown out of here. This runs on an executor's thread, where an uncaught
+        // exception ends the whole process: one user service that could not be started - a fork
+        // refused under memory pressure is enough - took down the server and with it every other
+        // app's connection.
         int exitCode;
         try {
             java.lang.Process process = Runtime.getRuntime().exec("sh");
@@ -229,10 +256,13 @@ public abstract class UserServiceManager {
 
             exitCode = process.waitFor();
         } catch (Throwable e) {
-            throw new IllegalStateException(e.getMessage());
+            LOGGER.e(e, "could not start the process for service record %s (%s)", key, token);
+            record.removeSelf();
+            return;
         }
         if (exitCode != 0) {
-            throw new IllegalStateException("sh exited with " + exitCode);
+            LOGGER.e("sh exited with %d while starting service record %s (%s)", exitCode, key, token);
+            record.removeSelf();
         }
     }
 
@@ -302,14 +332,33 @@ public abstract class UserServiceManager {
 
     }
 
+    /** Stops the user services of one package in every user. */
     public void removeUserServicesForPackage(String packageName) {
-        List<UserServiceRecord> list = packageUserServiceRecords.get(packageName);
-        if (list != null) {
-            for (UserServiceRecord record : list) {
-                record.removeSelf();
-                LOGGER.i("Remove user service %s for package %s", record.token, packageName);
+        synchronized (this) {
+            for (String key : new ArrayList<>(packageUserServiceRecords.keySet())) {
+                if (key.equals(packageName) || key.endsWith("/" + packageName)) {
+                    removeUserServicesLocked(key);
+                }
             }
-            packageUserServiceRecords.remove(packageName);
+        }
+    }
+
+    /** Stops the user services of one package in one user, the copies in other users keep theirs. */
+    public void removeUserServicesForPackage(String packageName, int userId) {
+        synchronized (this) {
+            removeUserServicesLocked(packageKey(userId, packageName));
+        }
+    }
+
+    private void removeUserServicesLocked(String packageKey) {
+        List<UserServiceRecord> list = packageUserServiceRecords.get(packageKey);
+        if (list == null) {
+            return;
+        }
+        // A copy: removing a record takes it out of this very list.
+        for (UserServiceRecord record : new ArrayList<>(list)) {
+            record.removeSelf();
+            LOGGER.i("Remove user service %s for package %s", record.token, packageKey);
         }
     }
 

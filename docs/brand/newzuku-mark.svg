@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Newzuku">
+  <defs>
+    <linearGradient id="nz-drop" x1=".25" y1="0" x2=".75" y2="1">
+      <stop offset="0" stop-color="#C6FFF3"/>
+      <stop offset="0.45" stop-color="#35E3D0"/>
+      <stop offset="1" stop-color="#2A66FF"/>
+    </linearGradient>
+    <mask id="nz-n">
+      <rect width="512" height="512" fill="#fff"/>
+      <path d="M188.87 380.18L188.87 235.84L323.13 380.18L323.13 235.84" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#000" stroke-width="45.3"/>
+    </mask>
+  </defs>
+  <path d="M237.54 15.82C247.69 -0.8 264.31 -0.8 274.46 15.82C346.63 124.07 423.83 203.96 423.83 311.37C423.83 404.06 348.69 479.2 256 479.2C163.31 479.2 88.17 404.06 88.17 311.37C88.17 203.96 165.37 124.07 237.54 15.82Z" fill="url(#nz-drop)" mask="url(#nz-n)"/>
+</svg>

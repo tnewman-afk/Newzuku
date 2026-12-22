@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_brand.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:pathData="M51.77 24.98C53 22.97 55 22.97 56.23 24.98C64.95 38.06 74.28 47.71 74.28 60.69C74.28 71.89 65.2 80.97 54 80.97C42.8 80.97 33.72 71.89 33.72 60.69C33.72 47.71 43.05 38.06 51.77 24.98Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="43.2" android:startY="23.0" android:endX="64.8" android:endY="81.0">
+                <item android:offset="0" android:color="#C6FFF3"/>
+                <item android:offset="0.45" android:color="#35E3D0"/>
+                <item android:offset="1" android:color="#2A66FF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M45.89 69L45.89 51.56L62.11 69L62.11 51.56"
+        android:strokeColor="#0A1130" android:strokeWidth="5.48"
+        android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

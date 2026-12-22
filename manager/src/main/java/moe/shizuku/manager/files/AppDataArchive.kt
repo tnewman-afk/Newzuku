@@ -79,7 +79,7 @@ object AppDataArchive {
     /** A name that says whose data it is and when it was taken. */
     fun fileName(packageName: String): String {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-        return "shizuku-next-$packageName-data-$stamp.zip"
+        return "newzuku-$packageName-data-$stamp.zip"
     }
 
     /** The sections this app has right now. Empty when Shizuku is not available. */

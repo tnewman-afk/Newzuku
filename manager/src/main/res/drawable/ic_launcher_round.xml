@@ -1,3 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<bitmap android:src="@mipmap/ic_launcher_round"
-    xmlns:android="http://schemas.android.com/apk/res/android" />
+<!-- Written by tools/make_brand.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:pathData="M24,1A23,23 0 1,1 24,47A23,23 0 1,1 24,1Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="48" android:endY="48">
+                <item android:offset="0" android:color="#1B2C6B"/>
+                <item android:offset="1" android:color="#070B1F"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M22.81 8.49C23.46 7.41 24.54 7.41 25.19 8.49C29.85 15.48 34.84 20.64 34.84 27.58C34.84 33.56 29.99 38.42 24 38.42C18.01 38.42 13.16 33.56 13.16 27.58C13.16 20.64 18.15 15.48 22.81 8.49Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="19.2" android:startY="7.4" android:endX="28.8" android:endY="38.4">
+                <item android:offset="0" android:color="#C6FFF3"/>
+                <item android:offset="0.45" android:color="#35E3D0"/>
+                <item android:offset="1" android:color="#2A66FF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M19.66 32.02L19.66 22.7L28.34 32.02L28.34 22.7"
+        android:strokeColor="#0A1130" android:strokeWidth="2.93"
+        android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

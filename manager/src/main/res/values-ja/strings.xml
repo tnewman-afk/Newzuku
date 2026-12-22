@@ -914,8 +914,8 @@
     <string name="setup_action_skip">スキップ</string>
     <string name="setup_action_continue">続行</string>
     <string name="setup_action_done">完了</string>
-    <string name="setup_welcome_title">Shizuku-Next へようこそ</string>
-    <string name="setup_welcome_body">Shizuku-Next は Shizuku サービスを起動・管理するもので、これを利用することで、通常はadbやroot権限を必要とする権限をアプリから使用できるようになります。ここでの設定は、後からいつでも「設定」画面で変更可能です。</string>
+    <string name="setup_welcome_title">Newzuku へようこそ</string>
+    <string name="setup_welcome_body">Newzuku は Shizuku サービスを起動・管理するもので、これを利用することで、通常はadbやroot権限を必要とする権限をアプリから使用できるようになります。ここでの設定は、後からいつでも「設定」画面で変更可能です。</string>
     <string name="setup_start_title">Shizukuをどの方法で起動しますか？</string>
     <string name="setup_start_body">サービスがどのように権限を取得するかを決定します。この設定は後から「設定」の「デフォルトの開始方法」で変更できます。</string>
     <string name="setup_root_title">Root</string>
@@ -1401,7 +1401,7 @@
     <string name="accessibility_write_failed">サービスの状態を変更できませんでした。Shizukuが起動していることを確認してください。</string>
     <string name="accessibility_notification_channel">ユーザー補助サービス</string>
     <string name="accessibility_notification_title">ユーザー補助サービスを有効に維持</string>
-    <string name="accessibility_notification_text">Androidによって無効にされたロック対象のサービスを、Shizuku-Nextが再び有効にします。</string>
+    <string name="accessibility_notification_text">Androidによって無効にされたロック対象のサービスを、Newzukuが再び有効にします。</string>
     <string name="wifi_passwords_show">パスワードを表示</string>
     <string name="wifi_passwords_hide">パスワードを非表示</string>
     <string name="wifi_passwords_copy">パスワードをコピー</string>

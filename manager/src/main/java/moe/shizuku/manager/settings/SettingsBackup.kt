@@ -149,7 +149,7 @@ object SettingsBackup {
     /** A name that says what the file is and when it was made. */
     fun fileName(): String {
         val stamp = SimpleDateFormat("yyyyMMdd-HHmm", Locale.US).format(Date())
-        return "shizuku-next-settings-$stamp.json"
+        return "newzuku-settings-$stamp.json"
     }
 
     /** Writes the current settings to [uri], returning how many were written, or null on failure. */

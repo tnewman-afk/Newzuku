@@ -944,8 +944,8 @@
     <string name="setup_action_skip">Atla</string>
     <string name="setup_action_continue">Devam</string>
     <string name="setup_action_done">Bitti</string>
-    <string name="setup_welcome_title">Shizuku-Next\'e hoş geldiniz</string>
-    <string name="setup_welcome_body">Shizuku-Next, Normalde uygulamaların adb veya root gerektiren izinlerini kullanmasını sağlayan Shizuku hizmetini başlatır ve yönetir. Buradaki her şey daha sonra Ayarlar\'dan değiştirilebilir.</string>
+    <string name="setup_welcome_title">Newzuku\'e hoş geldiniz</string>
+    <string name="setup_welcome_body">Newzuku, Normalde uygulamaların adb veya root gerektiren izinlerini kullanmasını sağlayan Shizuku hizmetini başlatır ve yönetir. Buradaki her şey daha sonra Ayarlar\'dan değiştirilebilir.</string>
     <string name="setup_start_title">Shizuku nasıl başlatılmalı?</string>
     <string name="setup_start_body">Bu, hizmetin izinlerini nereden alacağını belirler. Bunu daha sonra; Başlatma yönteminin altından, Ayarlar\'dan değiştirebilirsiniz.</string>
     <string name="setup_root_title">Root</string>
@@ -1439,7 +1439,7 @@
     <string name="accessibility_write_failed">Hizmet değiştirilemedi. Shizuku\'nun çalıştığından emin olun.</string>
     <string name="accessibility_notification_channel">Erişilebilirlik hizmetleri</string>
     <string name="accessibility_notification_title">Erişilebilirlik hizmeti açık bırakıldı</string>
-    <string name="accessibility_notification_text">Shizuku-Next; Android, kilitli hizmetleri kapattığında onları geri açar.</string>
+    <string name="accessibility_notification_text">Newzuku; Android, kilitli hizmetleri kapattığında onları geri açar.</string>
     <string name="wifi_passwords_show">Şifreyi göster</string>
     <string name="wifi_passwords_hide">Şifreyi gizle</string>
     <string name="wifi_passwords_copy">Şifreyi kopyala</string>

@@ -32,6 +32,9 @@ import android.os.Process;
 import android.os.RemoteException;
 import android.os.ServiceManager;
 import android.os.SystemClock;
+import android.system.ErrnoException;
+import android.system.Os;
+import android.system.OsConstants;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -445,7 +448,6 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             return;
         }
 
-        ServerLog.mark("attachApplication from " + requestPackageName);
         int apiVersion = args.getInt(ATTACH_APPLICATION_API_VERSION, -1);
 
         int callingPid = Binder.getCallingPid();
@@ -466,15 +468,18 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         // registered, and the reply below dereferences it. A second attach from the same process
         // - a client that reconnected without its pid changing - threw that NPE before the
         // permission answer was written.
-        clientRecord = clientManager.findClient(callingUid, callingPid);
-        if (clientRecord == null) {
-            synchronized (this) {
+        //
+        // The question and the answer are under one lock: two attaches from one process at once
+        // (two copies of the client library in one app do this) both found nothing and both added.
+        synchronized (this) {
+            clientRecord = clientManager.findClient(callingUid, callingPid);
+            if (clientRecord == null) {
                 clientRecord = clientManager.addClient(callingUid, callingPid, application, requestPackageName, apiVersion);
             }
-            if (clientRecord == null) {
-                LOGGER.w("Add client failed");
-                return;
-            }
+        }
+        if (clientRecord == null) {
+            LOGGER.w("Add client failed");
+            return;
         }
 
         LOGGER.d("attachApplication: %s %d %d", requestPackageName, callingUid, callingPid);
@@ -517,16 +522,15 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     public void showPermissionConfirmation(int requestCode, @NonNull ClientRecord clientRecord, int callingUid, int callingPid, int userId) {
         ApplicationInfo ai = Android17Compat.getApplicationInfo(clientRecord.packageName, 0, userId);
         if (ai == null) {
+            // Answered, not dropped: an app that asked and hears nothing waits for good.
+            LOGGER.w("Package %s not found in user %d, denying its request", clientRecord.packageName, userId);
+            clientRecord.dispatchRequestPermissionResult(requestCode, false);
             return;
         }
 
-        PackageInfo pi = Android17Compat.getPackageInfo(MANAGER_APPLICATION_ID, 0, userId);
-        UserInfo userInfo = UserManagerApis.getUserInfo(userId);
-        boolean isWorkProfileUser = BuildUtils.atLeast30() ?
-                "android.os.usertype.profile.MANAGED".equals(userInfo.userType) :
-                (userInfo.flags & UserInfo.FLAG_MANAGED_PROFILE) != 0;
-        if (pi == null && !isWorkProfileUser) {
-            LOGGER.w("Manager not found in non work profile user %d. Revoke permission", userId);
+        int promptUserId = permissionPromptUser(userId);
+        if (promptUserId == -1) {
+            LOGGER.w("Manager not found for user %d. Revoke permission", userId);
             clientRecord.dispatchRequestPermissionResult(requestCode, false);
             return;
         }
@@ -540,7 +544,33 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 .putExtra("pid", callingPid)
                 .putExtra("requestCode", requestCode)
                 .putExtra("applicationInfo", ai);
-        ActivityManagerApis.startActivityNoThrow(intent, null, isWorkProfileUser ? 0 : userId);
+        ActivityManagerApis.startActivityNoThrow(intent, null, promptUserId);
+    }
+
+    /**
+     * The user whose screen the permission prompt goes on, or -1 when there is nobody to ask.
+     *
+     * A profile has no manager of its own and shares its owner's screen, so it is asked there. Only
+     * work profiles used to be treated that way: an app cloned into a dual-apps space (Xiaomi's
+     * XSpace, Samsung's Dual Messenger - Android calls these clone profiles) or installed in a
+     * private space was refused without the prompt ever being shown.
+     */
+    private static int permissionPromptUser(int userId) {
+        if (userId == 0 || Android17Compat.getPackageInfo(MANAGER_APPLICATION_ID, 0, userId) != null) {
+            return userId;
+        }
+        try {
+            UserInfo userInfo = UserManagerApis.getUserInfo(userId);
+            boolean isProfile = userInfo != null && (BuildUtils.atLeast30()
+                    ? userInfo.userType != null && userInfo.userType.startsWith("android.os.usertype.profile.")
+                    : (userInfo.flags & UserInfo.FLAG_MANAGED_PROFILE) != 0 || userId == 999 /* dual apps */);
+            if (isProfile) {
+                return 0;
+            }
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "getUserInfo for user %d", userId);
+        }
+        return -1;
     }
 
     @Override
@@ -664,7 +694,6 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 } else {
                     record.allowed = false;
                     ActivityManagerApis.forceStopPackageNoThrow(record.packageName, UserHandleCompat.getUserId(record.uid));
-                    onPermissionRevoked(record.packageName);
                 }
             }
 
@@ -690,17 +719,20 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 } else if (!Android17Compat.revokeRuntimePermission(packageName, PERMISSION, userId)) {
                     LOGGER.w("could not revoke %s from %s", PERMISSION, packageName);
                 }
+            }
 
-                // TODO kill user service using
+            if (!allowed) {
+                // For every package of the uid, attached or not. A daemon user service runs with
+                // this server's privileges whether or not its app is open, so an app that was
+                // closed when its permission was taken away used to keep that service - and with
+                // it everything the permission allowed - until the next restart.
+                for (String packageName : PackageManagerApis.getPackagesForUidNoThrow(uid)) {
+                    getUserServiceManager().removeUserServicesForPackage(packageName, userId);
+                }
             }
         }
 
         configManager.update(uid, packages, mask, value);
-    }
-
-    private void onPermissionRevoked(String packageName) {
-        // TODO add runtime permission listener
-        getUserServiceManager().removeUserServicesForPackage(packageName);
     }
 
     private ParcelableListSlice<PackageInfo> getApplications(int userId) {
@@ -771,12 +803,30 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         if (record == null || pid == Process.myPid()) return false;
 
         try {
-            Process.killProcess(pid);
+            Os.kill(pid, OsConstants.SIGKILL);
             return true;
+        } catch (ErrnoException e) {
+            if (e.errno == OsConstants.ESRCH) return true;
+            // The adb shell may not signal another app's process. Process.killProcess says nothing
+            // about that, so the manager used to report a process as stopped that was still there.
+            LOGGER.i("kill %d: %s, asking the activity manager instead", pid, e.getMessage());
+        }
+
+        try {
+            Object am = Class.forName("android.app.ActivityManager").getMethod("getService").invoke(null);
+            Class.forName("android.app.IActivityManager")
+                    .getMethod("killUid", int.class, int.class, String.class)
+                    .invoke(am, UserHandleCompat.getAppId(uid), UserHandleCompat.getUserId(uid), "stopped from the manager");
         } catch (Throwable tr) {
             LOGGER.w(tr, "Could not stop client process %d for uid %d", pid, uid);
-            return false;
         }
+
+        // Believed only once it is gone: the record goes away with the process.
+        for (int i = 0; i < 20; i++) {
+            if (clientManager.findClient(uid, pid) == null) return true;
+            SystemClock.sleep(50);
+        }
+        return false;
     }
 
     @Override
@@ -831,14 +881,14 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
     }
 
+    /** ActivityManager.PROCESS_STATE_NONEXISTENT, which is not in the public API. */
+    private static final int PROCESS_STATE_NONEXISTENT = 20;
+
     /**
      * @param listed the packages of the user, when they are already at hand; null or empty lists
      *     them again (an empty one is as likely an unreadable list as an empty phone).
      */
-    /** ActivityManager.PROCESS_STATE_NONEXISTENT, which is not in the public API. */
-    private static final int PROCESS_STATE_NONEXISTENT = 20;
-
-    private static void sendBinderToClient(Binder binder, int userId, List<PackageInfo> listed) {
+    private static void sendBinderToClient(ShizukuService binder, int userId, List<PackageInfo> listed) {
         try {
             List<PackageInfo> all = listed != null && !listed.isEmpty()
                     ? listed
@@ -848,7 +898,7 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
                 .stream()
                 .filter(pi -> pi != null && pi.requestedPermissions != null)
                 .filter(pi -> ArraysKt.contains(pi.requestedPermissions, PERMISSION))
-                .filter(pi -> isAppRunning(pi.packageName, userId));
+                .filter(pi -> isAppRunning(pi.packageName, userId) || binder.isAwaited(pi));
 
             LOGGER.i("sending binders");
             packages
@@ -863,11 +913,27 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
     }
 
     /**
-     * Whether the app has a process at this moment.
+     * Whether an app that is not running is started to be given the binder.
      *
-     * Calling the provider of an app that is not running starts it, which woke every hibernated
-     * client app each time the server started (issue #382). Only a running app needs the binder
-     * from the start-up pass; an app that starts later gets it from [BinderSender].
+     * The original Shizuku starts every app that asks for the permission, and apps are built on
+     * that: the binder arriving after a reboot is how a launcher, an automation or a key mapper
+     * learns that it can go to work, with nobody having opened it. Shizuku Next stopped starting
+     * any of them, which spared the ones nobody uses and broke the ones people do.
+     *
+     * So the line is drawn at what the user decided. An app that was allowed is started, as it
+     * always was. One that never was has nothing to do with the binder yet, and one that was force
+     * stopped was told to stay down; both get it when they are next opened.
+     */
+    private boolean isAwaited(PackageInfo pi) {
+        if (pi.applicationInfo == null || (pi.applicationInfo.flags & ApplicationInfo.FLAG_STOPPED) != 0) {
+            return false;
+        }
+        ShizukuConfig.PackageEntry entry = configManager.find(pi.applicationInfo.uid);
+        return entry != null && entry.isAllowed();
+    }
+
+    /**
+     * Whether the app has a process at this moment.
      *
      * The process state is the answer when it can be read. When it cannot, the stopped flag
      * tells a force-stopped app apart, and an app that cannot be checked at all is treated as

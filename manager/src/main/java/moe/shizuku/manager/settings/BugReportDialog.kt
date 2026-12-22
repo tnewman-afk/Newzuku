@@ -1,5 +1,7 @@
 package moe.shizuku.manager.settings
 
+import moe.shizuku.manager.BuildConfig
+import android.view.View
 import android.app.Dialog
 import android.app.NotificationManager
 import android.content.Context
@@ -31,22 +33,24 @@ class BugReportDialog : DialogFragment() {
         val context = requireContext()
         binding = BugReportDialogBinding.inflate(layoutInflater)
 
-        // Releases and issues are this fork's; the wiki belongs to the fork this is based on,
-        // because it documents the behaviour that came from there.
+        // Releases and issues are this app's own; the wiki belongs to the fork this is based on,
+        // because it documents the behaviour that came from there. With no repository to report
+        // to, the steps that need one are left out rather than sent to somebody else's.
         val updateLink = getString(R.string.bug_report_dialog_link_update)
-            .asLink("https://github.com/rushiranpise/Shizuku-Next/releases/latest")
+            .asLink("https://github.com/${BuildConfig.UPDATE_REPO}/releases/latest")
 
         val wikiLink = getString(R.string.bug_report_dialog_link_wiki)
             .asLink("https://github.com/thedjchi/Shizuku/wiki#troubleshooting")
 
         val issuesLink = getString(R.string.bug_report_dialog_link_issues)
-            .asLink("https://github.com/rushiranpise/Shizuku-Next/issues")
+            .asLink("https://github.com/${BuildConfig.UPDATE_REPO}/issues")
 
         binding.apply {
             updateText.applyTemplateArgs(updateLink)
             wikiText.applyTemplateArgs(wikiLink)
             issuesText.applyTemplateArgs(issuesLink)
             methodText.applyTemplateArgs("GitHub")
+            if (!HAS_ISSUES) listOf(updateText, issuesText, methodText).forEach { it.visibility = View.GONE }
             shareLog.setOnClickListener { shareLog() }
         }
 
@@ -108,7 +112,7 @@ class BugReportDialog : DialogFragment() {
                 dismiss()
             }
             actions.addView(cancel)
-            actions.addView(github)
+            if (HAS_ISSUES) actions.addView(github)
             root.addView(actions)
             builder.setView(root).create()
         } else {
@@ -120,8 +124,10 @@ class BugReportDialog : DialogFragment() {
                 // text and a sentence at the top of a new issue - only produced reports that
                 // read like a template and still said nothing about what went wrong, so nothing
                 // is pre-filled any more, not even a title.
-                .setPositiveButton("GitHub") { _, _ ->
-                    CustomTabsHelper.launchUrlOrCopy(context, ISSUES_NEW)
+                .apply {
+                    if (HAS_ISSUES) setPositiveButton("GitHub") { _, _ ->
+                        CustomTabsHelper.launchUrlOrCopy(context, ISSUES_NEW)
+                    }
                 }
                 .setNeutralButton(android.R.string.cancel) { dialog, _ ->
                     dialog.cancel()
@@ -173,6 +179,8 @@ class BugReportDialog : DialogFragment() {
 
     private companion object {
         /** The repository's issue templates, which is where a report should start. */
-        const val ISSUES_NEW = "https://github.com/rushiranpise/Shizuku-Next/issues/new/choose"
+        const val ISSUES_NEW = "https://github.com/${BuildConfig.UPDATE_REPO}/issues/new/choose"
+
+        val HAS_ISSUES get() = BuildConfig.UPDATE_REPO.isNotEmpty()
     }
 }

@@ -1,14 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_brand.py. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-  <path
-      android:pathData="M17,3.34l-10,0l-5,8.66l5,8.66l10,0l5,-8.66l-5,-8.66z"
-      android:strokeAlpha="0.65"
-      android:fillColor="#fff"
-      android:fillAlpha="0.65"/>
-  <path
-      android:pathData="M16.67,12.53a8.88,8.88 0,0 0,-3.38 0S11,10.93 9.91,11.13A5.75,5.75 0,0 0,7.4 8.44a4.85,4.85 0,0 0,-1.89 2.9,5.62 5.62,0 0,0 -2.76,1.93L7,20.66h7.87a7.85,7.85 0,0 0,0.81 -4.81A3.86,3.86 0,0 0,16.67 12.53Z"
-      android:fillColor="#fff"/>
+    <path android:fillColor="#fff" android:fillType="evenOdd"
+        android:pathData="M11.19 1.49C11.64 0.77 12.36 0.77 12.81 1.49C15.97 6.23 19.34 9.72 19.34 14.42C19.34 18.48 16.06 21.77 12 21.77C7.94 21.77 4.66 18.48 4.66 14.42C4.66 9.72 8.03 6.23 11.19 1.49ZM8.072,17.433L8.072,11.118A0.991,0.991 0 0,1 9.789,10.443L13.946,14.912L13.946,11.118A0.991,0.991 0 0,1 15.928,11.118L15.928,17.433A0.991,0.991 0 0,1 14.211,18.108L10.054,13.639L10.054,17.433A0.991,0.991 0 0,1 8.072,17.433Z"/>
 </vector>

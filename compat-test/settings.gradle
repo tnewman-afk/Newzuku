@@ -1,0 +1,12 @@
+// A stand-alone build on purpose: these apps are compiled against the *published* Shizuku
+// libraries from Maven Central, never against the copies in this repository, because that is what
+// every app already on somebody's phone was compiled against.
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+    plugins { id "com.android.application" version "8.11.1" }
+}
+dependencyResolutionManagement {
+    repositories { google(); mavenCentral() }
+}
+rootProject.name = "newzuku-compat-test"
+include ":app"

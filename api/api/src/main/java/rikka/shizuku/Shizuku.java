@@ -457,8 +457,9 @@ public class Shizuku {
      * @see #addBinderDeadListener(OnBinderDeadListener)
      */
     public static boolean pingBinder() {
+        // One read of the field: the server can die between a null check and the call after it.
         IBinder b = binder;
-        return binder != null && binder.pingBinder();
+        return b != null && b.pingBinder();
     }
 
     private static RuntimeException rethrowAsRuntimeException(RemoteException e) {

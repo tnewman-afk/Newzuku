@@ -914,8 +914,8 @@
     <string name="setup_action_skip">略過</string>
     <string name="setup_action_continue">繼續</string>
     <string name="setup_action_done">繼續</string>
-    <string name="setup_welcome_title">歡迎使用 Shizuku-Next</string>
-    <string name="setup_welcome_body">Shizuku-Next 會啟動並管理 Shizuku 服務，讓應用程式使用通常需要 adb 或 root 的權限。這裡的所有設定之後都可以在「設定」中變更。</string>
+    <string name="setup_welcome_title">歡迎使用 Newzuku</string>
+    <string name="setup_welcome_body">Newzuku 會啟動並管理 Shizuku 服務，讓應用程式使用通常需要 adb 或 root 的權限。這裡的所有設定之後都可以在「設定」中變更。</string>
     <string name="setup_start_title">Shizuku 應如何啟動？</string>
     <string name="setup_start_body">這會決定服務從何處取得權限。你之後可以在「設定」的「啟動方式」中變更。</string>
     <string name="setup_root_title">Root</string>
@@ -1401,7 +1401,7 @@
     <string name="accessibility_write_failed">無法變更服務。請確認 Shizuku 正在執行。</string>
     <string name="accessibility_notification_channel">無障礙服務</string>
     <string name="accessibility_notification_title">無障礙服務保持開啟</string>
-    <string name="accessibility_notification_text">當 Android 關閉已鎖定的服務時，Shizuku-Next 會將其重新開啟。</string>
+    <string name="accessibility_notification_text">當 Android 關閉已鎖定的服務時，Newzuku 會將其重新開啟。</string>
     <string name="wifi_passwords_show">顯示密碼</string>
     <string name="wifi_passwords_hide">隱藏密碼</string>
     <string name="wifi_passwords_copy">複製密碼</string>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_brand.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <path android:pathData="M0,0h320v180h-320Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="320" android:endY="180">
+                <item android:offset="0" android:color="#1B2C6B"/>
+                <item android:offset="1" android:color="#070B1F"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M155.05 31.75C157.77 27.3 162.23 27.3 164.95 31.75C184.3 60.78 205 82.2 205 111C205 135.85 184.85 156 160 156C135.15 156 115 135.85 115 111C115 82.2 135.7 60.78 155.05 31.75Z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="145" android:startY="27.3" android:endX="175" android:endY="156.0">
+                <item android:offset="0" android:color="#C6FFF3"/>
+                <item android:offset="0.45" android:color="#35E3D0"/>
+                <item android:offset="1" android:color="#2A66FF"/>
+            </gradient>
+        </aapt:attr>
+    </path>
+    <path android:pathData="M142 129.45L142 90.75L178 129.45L178 90.75" android:strokeColor="#0A1130" android:strokeWidth="12.15"
+        android:strokeLineCap="round" android:strokeLineJoin="round"/>
+</vector>

@@ -930,8 +930,8 @@
     <string name="setup_action_skip">Omite</string>
     <string name="setup_action_continue">Continuă</string>
     <string name="setup_action_done">Finalizat</string>
-    <string name="setup_welcome_title">Bine ai venit la Shizuku-Next</string>
-    <string name="setup_welcome_body">Shizuku-Next lansează și gestionează serviciul Shizuku, care permite aplicațiilor să utilizeze permisiuni care, în mod normal, necesită adb sau acces root. Toate setările de aici pot fi modificate ulterior în Setări.</string>
+    <string name="setup_welcome_title">Bine ai venit la Newzuku</string>
+    <string name="setup_welcome_body">Newzuku lansează și gestionează serviciul Shizuku, care permite aplicațiilor să utilizeze permisiuni care, în mod normal, necesită adb sau acces root. Toate setările de aici pot fi modificate ulterior în Setări.</string>
     <string name="setup_start_title">Cum ar trebui să pornească Shizuku?</string>
     <string name="setup_start_body">Această opțiune stabilește de unde își obține serviciul permisiunile. O poți modifica ulterior în Setări, la secțiunea „Metoda de pornire”.</string>
     <string name="setup_root_title">Root</string>
@@ -1419,7 +1419,7 @@
     <string name="accessibility_write_failed">Nu s-a putut schimba serviciul. Verifică dacă Shizuku rulează.</string>
     <string name="accessibility_notification_channel">Servicii de accesibilitate</string>
     <string name="accessibility_notification_title">Servicii de accesibilitate păstrate</string>
-    <string name="accessibility_notification_text">Shizuku-Next reactivează serviciile blocate atunci când Android le dezactivează.</string>
+    <string name="accessibility_notification_text">Newzuku reactivează serviciile blocate atunci când Android le dezactivează.</string>
     <string name="wifi_passwords_show">Afișează parola</string>
     <string name="wifi_passwords_hide">Ascunde parola</string>
     <string name="wifi_passwords_copy">Copiază parola</string>

@@ -176,7 +176,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:banner="@mipmap/banner"
+            android:banner="@drawable/banner"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -188,6 +188,11 @@
                 be uploaded with App Bundle format, -->
                 <!-- and possibly additional review steps. To avoid problems, remove it temporarily. -->
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- The settings link on the system's App info page, which the original has as well. -->
+            <intent-filter>
+                <action android:name="android.intent.action.APPLICATION_PREFERENCES" />
+                <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
         <activity

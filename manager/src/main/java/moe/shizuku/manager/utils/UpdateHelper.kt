@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
+import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
@@ -112,7 +113,11 @@ object UpdateHelper {
      */
     suspend fun checkNow(): CheckResult = check()
 
-    fun isCheckForUpdatesEnabled(): Boolean = ShizukuSettings.getUpdateMode() != ShizukuSettings.UpdateMode.OFF
+    /** Whether this build knows of a place its updates are published in. */
+    val hasUpdateSource: Boolean get() = BuildConfig.UPDATE_REPO.isNotEmpty()
+
+    fun isCheckForUpdatesEnabled(): Boolean =
+        hasUpdateSource && ShizukuSettings.getUpdateMode() != ShizukuSettings.UpdateMode.OFF
 
     /** A background check as well, used as [update]'s guard; failures are swallowed. */
     suspend fun isUpdateAvailable(): Boolean = check() is CheckResult.Available
@@ -311,7 +316,7 @@ object UpdateHelper {
         }
 
     private fun requestLatestRelease(): Release {
-        val url = "https://api.github.com/repos/rushiranpise/Shizuku-Next/releases"
+        val url = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases"
         val request =
             Request.Builder()
                 .url(url)

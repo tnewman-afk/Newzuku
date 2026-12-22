@@ -18,6 +18,7 @@ android {
         applicationId = "moe.shizuku.privileged.api"
         versionCode = rootProject.ext.versionCode
         versionName = rootProject.ext.versionName
+        buildConfigField "String", "UPDATE_REPO", "\"${rootProject.ext.updateRepo}\""
         externalNativeBuild {
             cmake {
                 arguments = ["-DANDROID_STL=none"]
@@ -113,7 +114,7 @@ autoResConfig {
 materialThemeBuilder {
     themes {
         shizuku {
-            primaryColor = "#3F51B5"
+            primaryColor = "#0B8FA8"
             lightThemeFormat = "Theme.Material3Expressive.Light.%s"
             lightThemeParent = "Theme.Material3Expressive.Light"
             darkThemeFormat = "Theme.Material3Expressive.Dark.%s"
@@ -164,7 +165,7 @@ afterEvaluate {
 
 android.applicationVariants.configureEach { variant ->
     variant.outputs.configureEach {
-        outputFileName = "shizuku-v${variant.versionName}-${variant.name}.apk"
+        outputFileName = "newzuku-v${variant.versionName}-${variant.name}.apk"
 
         variant.assembleProvider.get().doLast {
             def outDir = new File(rootDir, "out")

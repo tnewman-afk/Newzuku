@@ -1,0 +1,36 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace = "app.newzuku.compat"
+    compileSdk = 36
+    buildToolsVersion = "36.0.0"
+    defaultConfig {
+        minSdk = 24
+        versionCode = 1
+        versionName = "1"
+    }
+    buildFeatures { aidl = true; buildConfig = true }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    lint { checkReleaseBuilds = false; abortOnError = false }
+    flavorDimensions = ["api"]
+    productFlavors {
+        // One per generation of the client library that apps in the wild still ship.
+        api11 { applicationId = "app.newzuku.compat.api11"; targetSdk = 30 }
+        api12 { applicationId = "app.newzuku.compat.api12"; targetSdk = 33 }
+        api13 { applicationId = "app.newzuku.compat.api13"; targetSdk = 36 }
+    }
+}
+
+dependencies {
+    implementation "androidx.annotation:annotation:1.9.1"
+    implementation "org.lsposed.hiddenapibypass:hiddenapibypass:6.1"
+    api11Implementation "dev.rikka.shizuku:api:11.0.3"
+    api11Implementation "dev.rikka.shizuku:provider:11.0.3"
+    api12Implementation "dev.rikka.shizuku:api:12.2.0"
+    api12Implementation "dev.rikka.shizuku:provider:12.2.0"
+    api13Implementation "dev.rikka.shizuku:api:13.1.5"
+    api13Implementation "dev.rikka.shizuku:provider:13.1.5"
+}

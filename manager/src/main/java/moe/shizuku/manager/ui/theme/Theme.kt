@@ -36,11 +36,11 @@ import com.materialkolor.rememberDynamicColorScheme
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.EnvironmentUtils
 
-/** Shizuku brand indigo, matching the XML theme's primaryColor. */
-private val BrandColor = Color(0xFF3F51B5)
+/** The teal of the droplet, matching the XML theme's primaryColor. */
+private val BrandColor = Color(0xFF0B8FA8)
 
-/** The indigo seed used until the user chooses another accent. */
-const val DEFAULT_ACCENT_COLOR = "#3F51B5"
+/** The seed used until the user chooses another accent. */
+const val DEFAULT_ACCENT_COLOR = "#0B8FA8"
 
 /**
  * True while the pure black (AMOLED) scheme is in use. Cards and the page are the

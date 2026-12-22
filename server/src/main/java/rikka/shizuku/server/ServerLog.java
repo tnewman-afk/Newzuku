@@ -43,6 +43,14 @@ public class ServerLog {
             "/storage/emulated/0/Android/data/%s/files",
     };
 
+    /**
+     * How large the file may get before it is started over.
+     *
+     * The starter has the same limit but only applies it when a server is started, and one that is
+     * left alone runs for weeks.
+     */
+    private static final long MAX_SIZE = 256 * 1024;
+
     private static File file;
 
     /** Whether the last attempt to write the file failed, so that a failure is said once and not at every line. */
@@ -80,7 +88,7 @@ public class ServerLog {
                 return;
             }
 
-            try (FileWriter writer = new FileWriter(target, true)) {
+            try (FileWriter writer = new FileWriter(target, target.length() <= MAX_SIZE)) {
                 writer.write(new SimpleDateFormat("MM-dd HH:mm:ss.SSS", Locale.US)
                         .format(new Date()) + " server(" + Process.myPid() + "): " + message + "\n");
             }

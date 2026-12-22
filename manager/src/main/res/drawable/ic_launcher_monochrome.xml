@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by tools/make_brand.py. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path android:fillColor="#fff" android:fillType="evenOdd"
+        android:pathData="M51.77 24.98C53 22.97 55 22.97 56.23 24.98C64.95 38.06 74.28 47.71 74.28 60.69C74.28 71.89 65.2 80.97 54 80.97C42.8 80.97 33.72 71.89 33.72 60.69C33.72 47.71 43.05 38.06 51.77 24.98ZM43.150,69.005L43.150,51.564A2.738,2.738 0 0,1 47.893,49.700L59.374,62.042L59.374,51.564A2.738,2.738 0 0,1 64.850,51.564L64.850,69.005A2.738,2.738 0 0,1 60.107,70.870L48.626,58.527L48.626,69.005A2.738,2.738 0 0,1 43.150,69.005Z"/>
+</vector>

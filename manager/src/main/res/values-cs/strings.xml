@@ -920,8 +920,8 @@
     <string name="setup_action_skip">Přeskočit</string>
     <string name="setup_action_continue">Pokračovat</string>
     <string name="setup_action_done">Hotovo</string>
-    <string name="setup_welcome_title">Vítejte v Shizuku-Next</string>
-    <string name="setup_welcome_body">Shizuku-Next startuje a spravuje službu Shizuku, která umožňuje aplikacím používat oprávnění, která normálně potřebují adb nebo root. Vše zde lze později změnit v Nastavení.</string>
+    <string name="setup_welcome_title">Vítejte v Newzuku</string>
+    <string name="setup_welcome_body">Newzuku startuje a spravuje službu Shizuku, která umožňuje aplikacím používat oprávnění, která normálně potřebují adb nebo root. Vše zde lze později změnit v Nastavení.</string>
     <string name="setup_start_title">Jak by měl Shizuku začít?</string>
     <string name="setup_start_body">Toto určuje, kde služba získá oprávnění. Později ji ji můžete změnit v Nastavení, podle metody Start.</string>
     <string name="setup_root_title">Root</string>
@@ -1410,7 +1410,7 @@
     <string name="accessibility_write_failed">Nelze změnit službu. Zkontrolujte, zda je spuštěn Shizuku.</string>
     <string name="accessibility_notification_channel">Služby v oblasti usnadnění přístupu</string>
     <string name="accessibility_notification_title">Ponechat služby přístupnosti zapnuté</string>
-    <string name="accessibility_notification_text">Shizuku-Next zapne uzamčené služby, když je Android vypne.</string>
+    <string name="accessibility_notification_text">Newzuku zapne uzamčené služby, když je Android vypne.</string>
     <string name="wifi_passwords_show">Zopbrazit heslo</string>
     <string name="wifi_passwords_hide">Skrýt heslo</string>
     <string name="wifi_passwords_copy">Kopírovat heslo</string>

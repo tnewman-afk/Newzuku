@@ -37,6 +37,7 @@ class MainActivity : FragmentActivity() {
 
     /** Set when the shade's shell tile starts this activity, so the app can open that screen. */
     private var openShell by mutableStateOf(false)
+    private var openSettings by mutableStateOf(false)
 
     private fun requestNotificationPermission() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
@@ -109,7 +110,9 @@ class MainActivity : FragmentActivity() {
                 ShizukuApp(
                     onRunSetup = { setup = true },
                     openShell = openShell,
-                    onShellOpened = { openShell = false }
+                    onShellOpened = { openShell = false },
+                    openSettings = openSettings,
+                    onSettingsOpened = { openSettings = false }
                 )
             }
         }
@@ -145,6 +148,11 @@ class MainActivity : FragmentActivity() {
      */
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
+
+        // The settings link on the system's App info page.
+        if (intent.action == Intent.ACTION_APPLICATION_PREFERENCES) {
+            openSettings = true
+        }
 
         if (intent.getBooleanExtra(AppConstants.EXTRA_OPEN_SHELL, false)) {
             openShell = true

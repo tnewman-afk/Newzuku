@@ -286,7 +286,9 @@ private val tabs = listOf(
 fun ShizukuApp(
     onRunSetup: () -> Unit,
     openShell: Boolean = false,
-    onShellOpened: () -> Unit = {}
+    onShellOpened: () -> Unit = {},
+    openSettings: Boolean = false,
+    onSettingsOpened: () -> Unit = {}
 ) {
     ShizukuTheme {
         var alwaysShowNavigationBar by remember {
@@ -323,6 +325,12 @@ fun ShizukuApp(
                     }
                 }
                 val pagerState = rememberPagerState(pageCount = { tabs.size })
+                LaunchedEffect(openSettings) {
+                    if (openSettings) {
+                        pagerState.scrollToPage(tabs.indexOfFirst { it.label == R.string.tab_settings })
+                        onSettingsOpened()
+                    }
+                }
                 // The bar's selected position lives above the switch that shows a detail screen,
                 // because the bar leaves the composition while a detail is open. When it owned
                 // this state, returning from Intents made the pill slide from the bar's zero at

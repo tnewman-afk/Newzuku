@@ -4,18 +4,24 @@ import android.os.IBinder;
 import android.os.RemoteException;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import moe.shizuku.server.IShizukuApplication;
 import rikka.shizuku.server.util.Logger;
 
 public class ClientManager<ConfigMgr extends ConfigManager> {
 
-    protected static final Logger LOGGER = new Logger("UserServiceRecord");
+    protected static final Logger LOGGER = new Logger("ClientManager");
 
     private final ConfigMgr configManager;
-    private final List<ClientRecord> clientRecords = Collections.synchronizedList(new ArrayList<>());
+    /**
+     * Walked on every call an app makes, from many binder threads at once, and changed whenever a
+     * process attaches or dies. A synchronized list does not cover iteration, so a process dying
+     * at the wrong moment threw ConcurrentModificationException out of whatever unrelated call
+     * another app was making. A walk of this list is over a snapshot.
+     */
+    private final List<ClientRecord> clientRecords = new CopyOnWriteArrayList<>();
 
     public ClientManager(ConfigMgr configManager) {
         this.configManager = configManager;
@@ -26,15 +32,13 @@ public class ClientManager<ConfigMgr extends ConfigManager> {
     }
 
     public List<ClientRecord> findClients(int uid) {
-        synchronized (this) {
-            List<ClientRecord> res = new ArrayList<>();
-            for (ClientRecord clientRecord : clientRecords) {
-                if (clientRecord.uid == uid) {
-                    res.add(clientRecord);
-                }
+        List<ClientRecord> res = new ArrayList<>();
+        for (ClientRecord clientRecord : clientRecords) {
+            if (clientRecord.uid == uid) {
+                res.add(clientRecord);
             }
-            return res;
         }
+        return res;
     }
 
     public ClientRecord findClient(int uid, int pid) {
@@ -72,14 +76,17 @@ public class ClientManager<ConfigMgr extends ConfigManager> {
 
         IBinder binder = client.asBinder();
         IBinder.DeathRecipient deathRecipient = () -> clientRecords.remove(clientRecord);
+
+        // Listed before the link, not after: a client that dies in between would otherwise be
+        // removed first and added second, and stay in the list for as long as the server runs.
+        clientRecords.add(clientRecord);
         try {
             binder.linkToDeath(deathRecipient, 0);
         } catch (RemoteException e) {
             LOGGER.w(e, "addClient: linkToDeath failed");
+            clientRecords.remove(clientRecord);
             return null;
         }
-
-        clientRecords.add(clientRecord);
         return clientRecord;
     }
 }

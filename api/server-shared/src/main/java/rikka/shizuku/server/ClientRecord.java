@@ -16,7 +16,8 @@ public class ClientRecord {
     public final IShizukuApplication client;
     public final String packageName;
     public final int apiVersion;
-    public boolean allowed;
+    /** Written by the manager's call, read by every call the app makes, on different threads. */
+    public volatile boolean allowed;
 
     public ClientRecord(int uid, int pid, IShizukuApplication client, String packageName, int apiVersion) {
         this.uid = uid;

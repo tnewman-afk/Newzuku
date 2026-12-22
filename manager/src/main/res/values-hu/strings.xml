@@ -902,8 +902,8 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="setup_action_skip">Kihagyás</string>
     <string name="setup_action_continue">Folytatás</string>
     <string name="setup_action_done">Kész</string>
-    <string name="setup_welcome_title">Üdvözöl a Shizuku-Next</string>
-    <string name="setup_welcome_body">A Shizuku-Next elindítja és kezeli a Shizuku szolgáltatást, amellyel az appok olyan jogosultságokat használhatnak, amelyekhez általában adb vagy root szükséges. Itt minden később módosítható a Beállításokban.</string>
+    <string name="setup_welcome_title">Üdvözöl a Newzuku</string>
+    <string name="setup_welcome_body">A Newzuku elindítja és kezeli a Shizuku szolgáltatást, amellyel az appok olyan jogosultságokat használhatnak, amelyekhez általában adb vagy root szükséges. Itt minden később módosítható a Beállításokban.</string>
     <string name="setup_start_title">Hogyan induljon a Shizuku?</string>
     <string name="setup_start_body">Ez határozza meg, honnan kapja a szolgáltatás a jogosultságait. Később módosíthatod a Beállításokban, az Indítási mód alatt.</string>
     <string name="setup_root_title">Root</string>
@@ -1397,7 +1397,7 @@ A Shizuku közvetlenül a párbeszédpanelből olvassa be a kódot és a portot,
     <string name="accessibility_write_failed">Nem sikerült módosítani a szolgáltatást. Ellenőrizd, hogy fut-e a Shizuku.</string>
     <string name="accessibility_notification_channel">Kisegítő lehetőségek szolgáltatás</string>
     <string name="accessibility_notification_title">Kisegítő szolgáltatások bekapcsolva tartva</string>
-    <string name="accessibility_notification_text">A Shizuku-Next visszakapcsolja a zárolt szolgáltatásokat, ha az Android kikapcsolja őket.</string>
+    <string name="accessibility_notification_text">A Newzuku visszakapcsolja a zárolt szolgáltatásokat, ha az Android kikapcsolja őket.</string>
     <string name="wifi_passwords_show">Jelszó megjelenítése</string>
     <string name="wifi_passwords_hide">Jelszó elrejtése</string>
     <string name="wifi_passwords_copy">Jelszó másolása</string>

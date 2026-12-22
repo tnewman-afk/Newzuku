@@ -150,7 +150,14 @@ public abstract class Service<
             targetFlags = flags;
         }
 
-        LOGGER.d("transact: uid=%d, descriptor=%s, code=%d", Binder.getCallingUid(), targetBinder.getInterfaceDescriptor(), targetCode);
+        if (targetBinder == null) {
+            // A service this device does not have. The type is the one apps have always been given
+            // here, by way of a log line that dereferenced it; now it also says what was missing.
+            throw new NullPointerException("transactRemote: the target binder is null");
+        }
+
+        // No log line on this path: it carries every wrapped system call an app makes, and
+        // formatting one cost more than the call it described.
         Parcel newData = Parcel.obtain();
         try {
             newData.appendFrom(data, data.dataPosition(), data.dataAvail());
@@ -158,11 +165,11 @@ public abstract class Service<
             LOGGER.w(tr, "appendFrom");
             return;
         }
+        long id = Binder.clearCallingIdentity();
         try {
-            long id = Binder.clearCallingIdentity();
             targetBinder.transact(targetCode, newData, reply, targetFlags);
-            Binder.restoreCallingIdentity(id);
         } finally {
+            Binder.restoreCallingIdentity(id);
             newData.recycle();
         }
     }

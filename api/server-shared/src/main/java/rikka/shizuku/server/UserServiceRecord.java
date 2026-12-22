@@ -6,6 +6,7 @@ import android.os.Binder;
 import android.os.IBinder;
 import android.os.Parcel;
 import android.os.RemoteCallbackList;
+import android.os.RemoteException;
 
 import java.util.UUID;
 
@@ -68,6 +69,30 @@ public abstract class UserServiceRecord {
         HandlerUtil.getMainHandler().postDelayed(startTimeoutCallback, timeoutMillis);
     }
 
+    /**
+     * Keeps an eye on a process that let go of the connection without stopping the service.
+     *
+     * A service that is not a daemon ends with the app that started it, and the registered
+     * connection is how that app's death is noticed. Unbinding without removing takes the
+     * connection away, so nothing was left to notice it by and the service outlived its app for as
+     * long as the server ran.
+     */
+    void watchOwner(IShizukuServiceConnection conn) {
+        if (daemon || conn == null || callbacks.getRegisteredCallbackCount() != 0) {
+            return;
+        }
+        try {
+            conn.asBinder().linkToDeath(() -> {
+                if (!daemon && callbacks.getRegisteredCallbackCount() == 0) {
+                    LOGGER.v("Remove service record %s since the app that let go of it is gone", token);
+                    removeSelf();
+                }
+            }, 0);
+        } catch (RemoteException e) {
+            removeSelf();
+        }
+    }
+
     public void setDaemon(boolean daemon) {
         this.daemon = daemon;
     }
@@ -125,7 +150,12 @@ public abstract class UserServiceRecord {
 
     public void destroy() {
         if (service != null) {
-            service.unlinkToDeath(deathRecipient, 0);
+            try {
+                service.unlinkToDeath(deathRecipient, 0);
+            } catch (Throwable ignored) {
+                // Never linked, because it was dead on arrival. Letting this out left the rest of
+                // the clean-up undone.
+            }
         }
 
         if (service != null && service.pingBinder()) {

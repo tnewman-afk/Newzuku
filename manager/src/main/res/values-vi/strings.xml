@@ -879,8 +879,8 @@
     <string name="setup_action_skip">Bỏ qua</string>
     <string name="setup_action_continue">Tiếp tục</string>
     <string name="setup_action_done">Xong</string>
-    <string name="setup_welcome_title">Chào mừng đến với Shizuku-Next</string>
-    <string name="setup_welcome_body">Shizuku-Next khởi động và quản lý dịch vụ Shizuku, cho phép các ứng dụng sử dụng các quyền thường yêu cầu adb hoặc root. Mọi thứ ở đây có thể được thay đổi trong Cài đặt.</string>
+    <string name="setup_welcome_title">Chào mừng đến với Newzuku</string>
+    <string name="setup_welcome_body">Newzuku khởi động và quản lý dịch vụ Shizuku, cho phép các ứng dụng sử dụng các quyền thường yêu cầu adb hoặc root. Mọi thứ ở đây có thể được thay đổi trong Cài đặt.</string>
     <string name="setup_start_title">Shizuku nên bắt đầu như thế nào?</string>
     <string name="setup_start_body">Thao tác này quyết định nguồn cấp quyền cho dịch vụ. Bạn có thể thay đổi trong Cài đặt, mục Phương thức khởi động.</string>
     <string name="setup_root_title">Root</string>
@@ -1371,7 +1371,7 @@
     <string name="accessibility_write_failed">Không thể thay đổi dịch vụ. Kiểm tra xem Shizuku có đang chạy không.</string>
     <string name="accessibility_notification_channel">Dịch vụ trợ năng</string>
     <string name="accessibility_notification_title">Đã bật dịch vụ trợ năng</string>
-    <string name="accessibility_notification_text">Shizuku-Next bật lại các dịch vụ đã bị tắt khi Android tắt chúng.</string>
+    <string name="accessibility_notification_text">Newzuku bật lại các dịch vụ đã bị tắt khi Android tắt chúng.</string>
     <string name="wifi_passwords_show">Hiện mật khẩu</string>
     <string name="wifi_passwords_hide">Ẩn mật khẩu</string>
     <string name="wifi_passwords_copy">Sao chép mật khẩu</string>
