@@ -46,9 +46,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.manage.RefreshRate
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.utils.ShizukuStateMachine
@@ -81,8 +83,9 @@ private fun parseSetting(output: String?): String? =
  * Resolution, density and refresh rate, through the shell.
  *
  * All three are settings the platform owns, changed with the same commands a computer would use:
- * `wm size`, `wm density`, and the two refresh-rate keys. Every change is read back before the
- * screen says it worked, because the point of an override is that the platform can refuse it.
+ * `wm size`, `wm density`, and the refresh-rate keys, which are not the same on every phone (see
+ * [RefreshRate]). A refresh rate is looked for on the display before the screen says it worked,
+ * because the platform can store one and ignore it.
  *
  * A wrong resolution or density can leave a phone whose screen is hard to use, which is why the
  * reset is on every row rather than behind a menu, and why values are bounded before they are
@@ -100,6 +103,8 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
     var minHz by remember { mutableStateOf<String?>(null) }
     var maxHz by remember { mutableStateOf<String?>(null) }
     var modes by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var xiaomi by remember { mutableStateOf(false) }
+    var defaultMax by remember { mutableStateOf<Int?>(null) }
 
     var sizeField by remember { mutableStateOf("") }
     var densityField by remember { mutableStateOf("") }
@@ -112,6 +117,9 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 if (ShizukuStateMachine.update() != ShizukuStateMachine.State.RUNNING) {
                     return@withContext null
                 }
+                val dump = runShellCommand("dumpsys display")
+                val rates = parseRefreshRates(dump)
+                val isXiaomi = RefreshRate.isXiaomi(dump)
                 Readings(
                     parseWm(
                         runShellCommand("wm size"),
@@ -124,8 +132,10 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         "Physical density: (\\d+)"
                     ),
                     parseSetting(runShellCommand("settings get system min_refresh_rate")),
-                    parseSetting(runShellCommand("settings get system peak_refresh_rate")),
-                    parseRefreshRates(runShellCommand("dumpsys display"))
+                    parseSetting(runShellCommand(RefreshRate.readMax(isXiaomi))),
+                    rates,
+                    isXiaomi,
+                    RefreshRate.defaultMax(dump, rates)
                 )
             }
             running = read != null
@@ -135,6 +145,8 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
                 minHz = read.minHz
                 maxHz = read.maxHz
                 modes = read.modes
+                xiaomi = read.xiaomi
+                defaultMax = read.defaultMax
                 // Fields start on what is in force, so an apply changes one number rather
                 // than asking for all of it again.
                 if (sizeField.isBlank()) sizeField = read.size.current.orEmpty()
@@ -160,17 +172,34 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
         output.lineSequence().any { it.trim() == "EXIT:0" }
     }
 
-    fun run(@StringRes what: Int, command: String) {
+    /**
+     * Whether the display took a new limit up, given a moment to. It answers within a second, and
+     * a dump that cannot be read is no reason to report a failure.
+     */
+    suspend fun tookEffect(inForce: (String?) -> Boolean?): Boolean {
+        repeat(4) {
+            delay(500)
+            val answer = withContext(Dispatchers.IO) { inForce(runShellCommand("dumpsys display")) }
+            if (answer != false) return true
+        }
+        return false
+    }
+
+    fun run(@StringRes what: Int, command: String, inForce: ((String?) -> Boolean?)? = null) {
         if (!ShizukuStateMachine.isRunning()) {
             Toast.makeText(context, R.string.display_needs_shizuku, Toast.LENGTH_SHORT).show()
             return
         }
         scope.launch {
-            val ok = send(command)
+            val message = when {
+                !send(command) -> R.string.display_failed
+                inForce != null && !tookEffect(inForce) -> R.string.display_ignored
+                else -> R.string.display_applied
+            }
             Toast.makeText(
                 context,
-                context.getString(if (ok) R.string.display_applied else R.string.display_failed, context.getString(what)),
-                Toast.LENGTH_SHORT
+                context.getString(message, context.getString(what)),
+                if (message == R.string.display_ignored) Toast.LENGTH_LONG else Toast.LENGTH_SHORT
             ).show()
             refresh()
         }
@@ -190,11 +219,21 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
         run(R.string.display_resolution, "wm size ${width}x$height")
     }
 
-    fun applyNumber(@StringRes what: Int, value: String, range: IntRange, command: (Int) -> String) {
+    fun applyNumber(value: String, range: IntRange, apply: (Int) -> Unit) {
         val number = value.trim().toIntOrNull() ?: return invalid()
         if (number !in range) return invalid()
-        run(what, command(number))
+        apply(number)
     }
+
+    fun applyMin(rate: Int) = run(
+        R.string.display_min_refresh,
+        "settings put system min_refresh_rate $rate"
+    ) { RefreshRate.minInForce(it, rate) }
+
+    fun applyMax(rate: Int) = run(
+        R.string.display_max_refresh,
+        RefreshRate.setMax(rate, xiaomi)
+    ) { RefreshRate.maxInForce(it, rate) }
 
     Column(modifier = Modifier.fillMaxSize()) {
         TopAppBar(
@@ -265,11 +304,9 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         keyboardType = KeyboardType.Number,
                         applyEnabled = running,
                         onApply = {
-                            applyNumber(
-                                R.string.display_density,
-                                densityField,
-                                100..1000
-                            ) { "wm density $it" }
+                            applyNumber(densityField, 100..1000) {
+                                run(R.string.display_density, "wm density $it")
+                            }
                         },
                         onReset = {
                             run(R.string.display_density, "wm density reset")
@@ -286,19 +323,10 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         field = minField,
                         onFieldChange = { minField = it },
                         enabled = running,
-                        onPick = { rate ->
-                            run(
-                                R.string.display_min_refresh,
-                                "settings put system min_refresh_rate $rate"
-                            )
-                        },
-                        onApplyManual = {
-                            applyNumber(
-                                R.string.display_min_refresh,
-                                minField,
-                                24..240
-                            ) { "settings put system min_refresh_rate $it" }
-                        },
+                        // Offering a control the phone ignores is what made this look broken.
+                        unavailable = if (xiaomi) stringResource(R.string.display_min_refresh_unsupported) else null,
+                        onPick = { applyMin(it) },
+                        onApplyManual = { applyNumber(minField, 24..240) { applyMin(it) } },
                         onReset = {
                             run(
                                 R.string.display_min_refresh,
@@ -317,24 +345,13 @@ fun DisplayScreen(bottomPadding: Dp, onBack: () -> Unit) {
                         field = maxField,
                         onFieldChange = { maxField = it },
                         enabled = running,
-                        onPick = { rate ->
-                            run(
-                                R.string.display_max_refresh,
-                                "settings put system peak_refresh_rate $rate"
-                            )
-                        },
-                        onApplyManual = {
-                            applyNumber(
-                                R.string.display_max_refresh,
-                                maxField,
-                                24..240
-                            ) { "settings put system peak_refresh_rate $it" }
-                        },
+                        unavailable = null,
+                        onPick = { applyMax(it) },
+                        onApplyManual = { applyNumber(maxField, 24..240) { applyMax(it) } },
                         onReset = {
-                            run(
-                                R.string.display_max_refresh,
-                                "settings delete system peak_refresh_rate"
-                            )
+                            RefreshRate.resetMax(xiaomi, defaultMax)
+                                ?.let { run(R.string.display_max_refresh, it) }
+                                ?: invalid()
                         }
                     )
                 }
@@ -355,7 +372,9 @@ private data class Readings(
     val density: DisplayValue,
     val minHz: String?,
     val maxHz: String?,
-    val modes: List<Int>
+    val modes: List<Int>,
+    val xiaomi: Boolean,
+    val defaultMax: Int?
 )
 
 /**
@@ -384,7 +403,7 @@ private fun parseRefreshRates(output: String?): List<Int> =
  *
  * The numbers come from the display itself, so a preset here is a mode the panel can actually
  * run; the field is the fallback for a ROM whose dump could not be read, and it is only shown
- * when there are no rates to offer.
+ * when there are no rates to offer. With [unavailable] set, that text replaces the controls.
  */
 @Composable
 private fun RefreshControl(
@@ -395,6 +414,7 @@ private fun RefreshControl(
     field: String,
     onFieldChange: (String) -> Unit,
     enabled: Boolean,
+    unavailable: String?,
     onPick: (Int) -> Unit,
     onApplyManual: () -> Unit,
     onReset: () -> Unit
@@ -414,6 +434,10 @@ private fun RefreshControl(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            if (unavailable != null) {
+                Text(text = unavailable, style = MaterialTheme.typography.bodyMedium)
+                return@Column
+            }
             Text(
                 text = stringResource(R.string.display_current, current ?: DEFAULT),
                 style = MaterialTheme.typography.bodyMedium,

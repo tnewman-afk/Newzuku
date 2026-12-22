@@ -1,4 +1,4 @@
-# newzuku: versionName=15.0.0, Android 16
+# newzuku: versionName=15.0.1, Android 16
 server_starts PASS
 api11 prompt_deny PASS
 api11 prompt_allow PASS
@@ -117,7 +117,7 @@ rish_exported_now PASS runs=5 ran=5 wrong=0
 rish_exported_from_original PASS runs=5 ran=5 wrong=0
 api13 daemon_service PASS
 api13 daemon_outlives_app PASS
-api13 race PASS calls=40912 errors=0 first=null
+api13 race PASS calls=39174 errors=0 first=null
 api13 leak ran=4000 errors=0
 api13 DONE leak passed=0 failed=0
 api13 unstartable_service PASS

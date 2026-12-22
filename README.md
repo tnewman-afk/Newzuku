@@ -100,6 +100,9 @@ otherwise.
   command line, such as a script that was only checking on it.
 - *Shizuku-Next:* "Stop process" in the app list does stop the process. Over ADB it said so and did nothing.
 - Calls no longer fail at random when another app starts or closes at the same moment.
+- *Shizuku-Next:* the maximum refresh rate did nothing on Xiaomi's HyperOS, which has a setting of its own.
+  It works there now. HyperOS has no minimum, and the app says so. On any phone that ignores a refresh rate,
+  the app no longer claims it was applied.
 - *Shizuku-Next:* the log on shared storage has a size limit, and is no longer written to each time
   any app opens.
 
@@ -133,8 +136,7 @@ The logo and every icon come from [`tools/make_brand.py`](tools/make_brand.py).
 
 - [RikkaW and RikkaApps](https://github.com/RikkaApps/Shizuku) made Shizuku, its service and its API.
 - [thedjchi](https://github.com/thedjchi/Shizuku) and [rushiranpise](https://github.com/rushiranpise/Shizuku-Next)
-  made the forks this is built on, with their contributors and translators. The support link in the
-  app goes to Shizuku-Next's maintainer.
+  made the forks this is built on, with their contributors and translators.
 - The projects credited by Shizuku-Next for its modules, firewall and interface are listed in
   [its README](https://github.com/rushiranpise/Shizuku-Next#credits).
 

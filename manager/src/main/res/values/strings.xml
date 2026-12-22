@@ -21,7 +21,6 @@
     <string name="home_wireless_adb_summary">Starts using wireless debugging.</string>
     <string name="home_usb_adb_title"><![CDATA[Start via USB debugging]]></string>
     <string name="home_usb_adb_summary">Starts using USB debugging.</string>
-    <string name="home_support_body">Newzuku is built on Shizuku-Next, which is free and has no ads. A coffee goes to its maintainer.</string>
     <string name="diagnostics_title">Diagnostics</string>
     <string name="diagnostics_copy">Copy diagnostics</string>
     <string name="diagnostics_copied">Diagnostics copied</string>
@@ -328,6 +327,7 @@
     <string name="display_density_summary">Controls the size of items on screen. Higher values make them smaller; lower values make them larger.</string>
     <string name="display_min_refresh">Minimum refresh rate</string>
     <string name="display_min_refresh_summary">The lowest refresh rate the screen can use, in Hz. Set it to the maximum rate to keep the screen at that rate.</string>
+    <string name="display_min_refresh_unsupported">HyperOS has no minimum refresh rate, so it can\'t be set on this phone.</string>
     <string name="display_max_refresh">Maximum refresh rate</string>
     <string name="display_max_refresh_summary">The highest refresh rate the screen can use, in Hz.</string>
     <string name="display_current">Current: %1$s</string>
@@ -336,6 +336,7 @@
     <string name="display_invalid">Invalid value</string>
     <string name="display_applied">%1$s applied</string>
     <string name="display_failed">Could not change %1$s</string>
+    <string name="display_ignored">%1$s was saved, but the phone is not using it</string>
     <string name="display_hz">%1$d Hz</string>
     <string name="display_modes_missing">Could not detect supported refresh rates. Enter a value manually.</string>
     <string name="activities_apps_count">%1$d apps</string>
@@ -979,12 +980,7 @@
     <string name="settings_run_setup">Run setup again</string>
     <string name="settings_run_setup_summary">The welcome steps: how Shizuku starts and what it needs</string>
     <string name="settings_help">Help</string>
-    <string name="settings_translate">Participate in translation</string>
-    <string name="settings_translate_note">Newzuku uses the translations of Shizuku-Next, on Crowdin.</string>
-    <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">Report a bug</string>
-    <string name="settings_support_coffee">Buy me a coffee</string>
-    <string name="settings_support_coffee_note">Goes to the maintainer of Shizuku-Next, which Newzuku is built on</string>
     <string name="settings_contributors">Contributors</string>
     <string name="settings_contributors_hint">Drag to explore · Pinch to zoom · Tap for details</string>
     <!--

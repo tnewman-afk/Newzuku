@@ -18,7 +18,6 @@
     <string name="home_wireless_adb_summary">Starts using wireless debugging.</string>
     <string name="home_usb_adb_title"><![CDATA[Start via USB debugging]]></string>
     <string name="home_usb_adb_summary">Starts using USB debugging.</string>
-    <string name="home_support_body">Shizuku-Next is free and has no ads. A coffee goes towards the time it takes to maintain.</string>
     <string name="diagnostics_title">Diagnostics</string>
     <string name="diagnostics_copy">Copy diagnostics</string>
     <string name="diagnostics_copied">Diagnostics copied</string>
@@ -959,12 +958,7 @@
     <string name="settings_run_setup">เรียกใช้การตั้งค่าอีกครั้ง</string>
     <string name="settings_run_setup_summary">ขั้นตอนต้อนรับ: วิธีเริ่ม Shizuku และสิ่งที่จำเป็นต้องใช้</string>
     <string name="settings_help">ช่วย</string>
-    <string name="settings_translate">ร่วมแปลภาษา</string>
-    <string name="settings_translate_note">แปลแอปบน Crowdin</string>
-    <string name="crowdin_url">https://crowdin.com/project/Shizuku-Next</string>
     <string name="settings_report_bug">รายงานจุดบกพร่อง</string>
-    <string name="settings_support_coffee">เลี้ยงกาแฟฉันสักแก้ว</string>
-    <string name="settings_support_coffee_note">สนับสนุนการพัฒนา Shizuku-Next</string>
     <string name="settings_contributors">ผู้ร่วมพัฒนา</string>
     <string name="settings_contributors_hint">ลากเพื่อสำรวจ · บีบนิ้วเพื่อซูม · แตะเพื่อดูรายละเอียด</string>
     <!--
