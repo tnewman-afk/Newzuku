@@ -162,6 +162,16 @@ public class MainActivity extends Activity {
         });
         run("process_env_dir", () -> "bar /system".equals(read(newProcess(
                 new String[]{"sh", "-c", "echo $FOO $PWD"}, new String[]{"FOO=bar", "PATH=/system/bin"}, "/system").getInputStream())));
+        run("process_read_late", () -> {
+            java.lang.Process p = newProcess(new String[]{"sh", "-c", "echo late; echo err 1>&2; exit 3"}, null, null);
+            p.waitFor();
+            Thread.sleep(2500);
+            newProcess(new String[]{"true"}, null, null).waitFor();   // the server tidies up on the next one
+            Thread.sleep(200);
+            newProcess(new String[]{"true"}, null, null).waitFor();
+            return "late".equals(read(p.getInputStream())) && "err".equals(read(p.getErrorStream()))
+                    && p.exitValue() == 3 && p.waitFor() == 3;
+        });
         run("process_id_is_server", () -> read(newProcess(new String[]{"id", "-u"}, null, null).getInputStream()).equals("" + Shizuku.getUid()));
         run("process_large_output", () -> {
             java.lang.Process p = newProcess(new String[]{"sh", "-c", "head -c 3000000 /dev/zero | tr '\\0' 'a'"}, null, null);

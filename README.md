@@ -58,9 +58,10 @@ otherwise.
   screen now notices and offers to fix it.
 - A service that crashed stayed down until somebody started it by hand. A small guard process now
   brings it back within a second or two, and the apps reconnect by themselves.
-- One app that ran enough shell commands, about fifty thousand, brought the service down. The library
-  inside the apps holds on to every one of them, so this cannot be prevented from here; the service
-  now replaces itself before it gets there.
+- The service kept about 24 KB for every shell command an app had ever run, and ran out of memory
+  after some eight thousand. An app that checks something every two seconds does that in an afternoon.
+  It now keeps next to nothing. The library inside the apps still holds a handle on every one, which
+  Android limits to about fifty thousand, so the service replaces itself in good time before that.
 - *Shizuku-Next:* its own watchdog could end a healthy service that had only been paused.
 
 **Permissions**

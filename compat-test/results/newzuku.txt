@@ -20,6 +20,7 @@ api11 process_stdout_exit PASS
 api11 process_stderr PASS
 api11 process_stdin PASS
 api11 process_env_dir PASS
+api11 process_read_late PASS
 api11 process_id_is_server PASS
 api11 process_large_output PASS
 api11 process_destroy PASS
@@ -56,6 +57,7 @@ api12 process_stdout_exit PASS
 api12 process_stderr PASS
 api12 process_stdin PASS
 api12 process_env_dir PASS
+api12 process_read_late PASS
 api12 process_id_is_server PASS
 api12 process_large_output PASS
 api12 process_destroy PASS
@@ -92,6 +94,7 @@ api13 process_stdout_exit PASS
 api13 process_stderr PASS
 api13 process_stdin PASS
 api13 process_env_dir PASS
+api13 process_read_late PASS
 api13 process_id_is_server PASS
 api13 process_large_output PASS
 api13 process_destroy PASS
@@ -114,7 +117,7 @@ rish_exported_now PASS runs=5 ran=5 wrong=0
 rish_exported_from_original PASS runs=5 ran=5 wrong=0
 api13 daemon_service PASS
 api13 daemon_outlives_app PASS
-api13 race PASS calls=49971 errors=0 first=null
+api13 race PASS calls=40912 errors=0 first=null
 api13 leak ran=4000 errors=0
 api13 DONE leak passed=0 failed=0
 api13 unstartable_service PASS
