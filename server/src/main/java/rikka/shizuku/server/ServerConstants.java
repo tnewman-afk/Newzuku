@@ -4,6 +4,9 @@ public class ServerConstants {
 
     public static final int MANAGER_APP_NOT_FOUND = 50;
 
+    /** Asks the guard the starter leaves behind (starter.cpp) for a new server. */
+    public static final int EXIT_RESTART = 64;
+
     public static final String PERMISSION = "moe.shizuku.manager.permission.API_V23";
 
     /**

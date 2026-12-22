@@ -39,15 +39,9 @@ public class ServiceStarter {
                     ? "-Xcompiler-option --debuggable -XjdwpProvider:none"
                     : "-Xcompiler-option --debuggable";
 
-    /**
-     * The output goes to /dev/null. It used to be a pipe back to the server that nothing reads, so
-     * a user service that prints blocked for good once the pipe was full - 64 KB of println is all
-     * it takes - and its app was left waiting on a call that never returned.
-     */
     private static final String USER_SERVICE_CMD_FORMAT = "(CLASSPATH='%s' %s%s /system/bin " +
             "--nice-name='%s' moe.shizuku.starter.ServiceStarter " +
-            "--manager='%s' --token='%s' --package='%s' --class='%s' --uid=%d%s)" +
-            " </dev/null >/dev/null 2>&1 &";
+            "--manager='%s' --token='%s' --package='%s' --class='%s' --uid=%d%s)&";
 
     // DeathRecipient will automatically be unlinked when all references to the
     // binder is dropped, so we hold the reference here.

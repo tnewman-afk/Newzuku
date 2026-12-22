@@ -16,8 +16,6 @@ if [ $(getprop ro.build.version.sdk) -ge 34 ]; then
       echo "Cannot remove the write permission of $DEX."
       echo "You can copy to file to terminal app's private directory (/data/data/<package>, so that remove write permission is possible"
       exit 1
-    else
-      echo "Write permission was removed successfully."
     fi
   fi
 fi

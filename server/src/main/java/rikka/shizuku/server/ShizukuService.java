@@ -66,6 +66,7 @@ import rikka.parcelablelist.ParcelableListSlice;
 import rikka.rish.RishConfig;
 import rikka.shizuku.ShizukuApiConstants;
 import rikka.shizuku.server.api.IContentProviderUtils;
+import rikka.shizuku.server.api.RemoteProcessHolder;
 import rikka.shizuku.server.util.HandlerUtil;
 import rikka.shizuku.server.util.InstalledPackagesCompat;
 import rikka.shizuku.server.util.UserHandleCompat;
@@ -107,6 +108,13 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         ServerLog.phase("main entered, uid=" + Process.myUid() + ", sdk=" + Build.VERSION.SDK_INT);
 
         try {
+            // The runtime's own handler ends the process with SIGKILL, which the guard has to take
+            // for somebody ending it on purpose.
+            Thread.setDefaultUncaughtExceptionHandler((thread, tr) ->
+                    restart("uncaught exception in " + thread.getName() + ": " + Log.getStackTraceString(tr)));
+            RemoteProcessHolder.setLimitListener(() ->
+                    restart("apps are holding too many finished processes"));
+
             DdmHandleAppName.setAppName("shizuku_server", 0);
             RishConfig.setLibraryPath(System.getProperty("shizuku.library.path"));
 
@@ -119,7 +127,22 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
             // Nothing else can report this one: there is no manager connection to report it
             // over yet, and the logcat is not readable by the app that is waiting.
             ServerLog.mark("startup failed: " + Log.getStackTraceString(tr));
-            throw tr;
+            Runtime.getRuntime().halt(1);
+        }
+    }
+
+    /**
+     * Ends this process and has a new one take its place, for a server that cannot go on.
+     *
+     * The clients see the binder die and are handed the new one, which they are built for: it is
+     * what happens whenever Shizuku is started again.
+     */
+    static void restart(String why) {
+        try {
+            Log.e("ShizukuService", "restarting: " + why);
+            ServerLog.mark("restarting: " + why);
+        } finally {
+            Runtime.getRuntime().halt(ServerConstants.EXIT_RESTART);
         }
     }
 
@@ -323,6 +346,30 @@ public class ShizukuService extends Service<ShizukuUserServiceManager, ShizukuCl
         }
         updateManagerAppId(now);
         watchManagerApk(now.sourceDir);
+        moveToUpdatedManager(now);
+    }
+
+    /**
+     * Has the starter of an updated manager replace this server.
+     *
+     * An update used to leave the old server running until somebody started it again, which for
+     * one started from a computer means fetching the computer: the app said one version and the
+     * service was another. This process has every right the new starter needs, so it runs it. The
+     * starter is let go of first, because the first thing it does is to end this process.
+     */
+    private void moveToUpdatedManager(ApplicationInfo now) {
+        String running = System.getenv("CLASSPATH");
+        File starter = new File(now.nativeLibraryDir, "libshizuku.so");
+        if (now.sourceDir == null || now.sourceDir.equals(running) || !starter.isFile()) {
+            return;
+        }
+        ServerLog.mark("the manager was updated, moving on to " + now.sourceDir);
+        try {
+            Runtime.getRuntime().exec(new String[]{"sh", "-c",
+                    "setsid sh -c 'sleep 1; exec " + starter + " --apk=" + now.sourceDir + "' </dev/null >/dev/null 2>&1 &"});
+        } catch (Throwable tr) {
+            LOGGER.w(tr, "could not start the updated server; staying on this one");
+        }
     }
 
     /** Leaves the server running only for an installed manager. */

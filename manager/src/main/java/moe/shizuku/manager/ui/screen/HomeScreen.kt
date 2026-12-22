@@ -2,6 +2,7 @@
 
 package moe.shizuku.manager.ui.screen
 
+import moe.shizuku.manager.start.ComputerStart
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -101,6 +102,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.Manifest
+import moe.shizuku.manager.start.UsbScreenLock
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.adb.AdbRoot
@@ -156,6 +158,8 @@ fun HomeScreen(bottomPadding: Dp) {
 
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
     var uid by remember { mutableStateOf(if (running) runCatching { Shizuku.getUid() }.getOrDefault(-1) else -1) }
+    var usbStopsServer by remember { mutableStateOf(false) }
+    var confirmStop by remember { mutableStateOf(false) }
     var batteryIgnored by remember {
         mutableStateOf(SettingsHelper.isIgnoringBatteryOptimizations(context))
     }
@@ -402,6 +406,8 @@ fun HomeScreen(bottomPadding: Dp) {
                 rooted = rooted
             )
         }
+
+        usbStopsServer = withContext(Dispatchers.IO) { UsbScreenLock.stopsServer() }
 
         refreshClassicPort()
     }
@@ -696,7 +702,9 @@ fun HomeScreen(bottomPadding: Dp) {
                 }
             }
 
-            if (!batteryIgnored) {
+            // Not for a server started from a computer: it is a process of adb's, which battery
+            // optimization does not reach, and this app being asleep does not matter to it.
+            if (!batteryIgnored && startMethod != ShizukuSettings.StartMethod.COMPUTER) {
                 item {
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
@@ -728,6 +736,37 @@ fun HomeScreen(bottomPadding: Dp) {
                                     )
                                 ) { Text(stringResource(R.string.snackbar_action_fix)) }
                             }
+                        }
+                    }
+                }
+            }
+
+            if (usbStopsServer) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.errorContainer,
+                        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Column(modifier = Modifier.padding(16.dp)) {
+                            Text(
+                                text = stringResource(R.string.home_usb_lock_warning),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Button(
+                                modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+                                onClick = {
+                                    scope.launch {
+                                        withContext(Dispatchers.IO) { UsbScreenLock.fix() }
+                                        refresh()
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = MaterialTheme.colorScheme.error,
+                                    contentColor = MaterialTheme.colorScheme.onError
+                                )
+                            ) { Text(stringResource(R.string.snackbar_action_fix)) }
                         }
                     }
                 }
@@ -777,14 +816,24 @@ fun HomeScreen(bottomPadding: Dp) {
                     // Uses whichever method is set in Settings; never guesses from the
                     // last one that happened to work.
                     onStart = {
-                        startWithRequiredPermissions(ShizukuSettings.getStartMethod()) {
+                        // Nothing on the phone can make this start, so the button says how.
+                        if (ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.COMPUTER) {
+                            showAdbCommand = true
+                        } else startWithRequiredPermissions(ShizukuSettings.getStartMethod()) {
                             ShizukuReceiverStarter.start(context, userInitiated = true, reason = "home-start")
                         }
                     },
                     // One tap, no confirmation: stopping is a normal action and the
                     // dialog only slowed it down. The shared stop also cancels a start that
                     // is still queued, which a bare Shizuku.exit() cannot reach.
-                    onStop = { stopShizuku(context) },
+                    // Except where the way back is a computer, which is worth one question.
+                    onStop = {
+                        if (ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.COMPUTER) {
+                            confirmStop = true
+                        } else {
+                            stopShizuku(context)
+                        }
+                    },
                     // A bounce: forceStart replaces the running server instead of
                     // being ignored as "already running".
                     onRestart = {
@@ -1067,14 +1116,40 @@ fun HomeScreen(bottomPadding: Dp) {
         }
     }
 
+    if (confirmStop) {
+        AppAlertDialog(
+            onDismissRequest = { confirmStop = false },
+            title = { Text(stringResource(R.string.home_computer_stop_title)) },
+            text = { Text(stringResource(R.string.home_computer_stop_body)) },
+            confirmButton = {
+                PillButton(onClick = {
+                    confirmStop = false
+                    stopShizuku(context)
+                }) { Text(stringResource(R.string.home_computer_stop_action)) }
+            },
+            dismissButton = {
+                PillButtonQuiet(onClick = { confirmStop = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            }
+        )
+    }
+
     if (showAdbCommand) {
+        val adbCommand = remember { ComputerStart.command(context) }
         AppAlertDialog(
             onDismissRequest = { showAdbCommand = false },
             title = { Text(stringResource(R.string.intents_adb_command)) },
-            text = { Text(Starter.adbCommand, fontFamily = FontFamily.Monospace) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.home_computer_steps))
+                    Text(adbCommand, fontFamily = FontFamily.Monospace)
+                    Text(stringResource(R.string.home_computer_note))
+                }
+            },
             confirmButton = {
                 PillButton(onClick = {
-                    if (ClipboardUtils.put(context, Starter.adbCommand)) {
+                    if (ClipboardUtils.put(context, adbCommand)) {
                         Toast.makeText(context, context.getString(R.string.toast_copied_to_clipboard), Toast.LENGTH_SHORT).show()
                     }
                     showAdbCommand = false

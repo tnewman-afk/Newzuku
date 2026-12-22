@@ -1,7 +1,11 @@
 package rikka.rish;
 
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.util.Log;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 public class RishHost {
 
@@ -59,8 +63,11 @@ public class RishHost {
     private final int stdout;
     private final int stderr;
     private int pid;
-    private int ptmx;
-    private int exitCode = Integer.MAX_VALUE;
+    /** This class's own descriptor of the terminal, -1 without one and once it is closed. */
+    private int ptmx = -1;
+    private int exitCode = -1;
+    private final CountDownLatch exited = new CountDownLatch(1);
+    private volatile long exitedAt;
 
     public RishHost(
             String[] args, String[] env, String dir,
@@ -96,21 +103,47 @@ public class RishHost {
         pid = result[0];
         ptmx = result[1];
 
-        new Thread(() -> exitCode = waitFor(pid)).start();
+        new Thread(() -> {
+            exitCode = waitFor(pid);
+            exitedAt = SystemClock.uptimeMillis();
+            exited.countDown();
+            synchronized (this) {
+                closeTerminal(ptmx);
+                ptmx = -1;
+            }
+        }, "rish-" + pid).start();
     }
 
     public int getPid() {
         return pid;
     }
 
+    /**
+     * The exit code, waited for: the client asks as soon as the output ends, which is a moment
+     * before the process has been reaped.
+     */
     public int getExitCode() {
+        try {
+            if (!exited.await(5, TimeUnit.SECONDS)) {
+                Log.w(TAG, "process " + pid + " has closed its output and is still running");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         return exitCode;
+    }
+
+    /** Whether the process ended a while ago without anybody having asked how. */
+    boolean isForgotten() {
+        return exited.getCount() == 0 && SystemClock.uptimeMillis() - exitedAt > 60_000;
     }
 
     public void setWindowSize(long size) {
         Log.d(TAG, "setWindowSize");
 
-        setWindowSize(ptmx, size);
+        synchronized (this) {
+            if (ptmx != -1) setWindowSize(ptmx, size);
+        }
     }
 
     private static native int[] start(
@@ -122,4 +155,6 @@ public class RishHost {
     private static native void setWindowSize(int ptmx, long size);
 
     private static native int waitFor(int pid);
+
+    private static native void closeTerminal(int ptmx);
 }

@@ -18,6 +18,7 @@ import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.utils.AppLocale
 import moe.shizuku.manager.utils.BootTimeline
 import moe.shizuku.manager.utils.Diag
+import moe.shizuku.manager.start.ComputerStart
 import moe.shizuku.manager.worker.UpdateCheckWorker
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.core.util.BuildUtils.atLeast30
@@ -68,6 +69,10 @@ class ShizukuApplication : Application() {
         // most, since that is the one another app's process is allowed to write.
         runCatching { getExternalFilesDir(null)?.mkdirs() }
         runCatching { getExternalMediaDirs()?.firstOrNull()?.mkdirs() }
+        // Beside them, the script a computer starts the service with.
+        if (context.isUserUnlockedCompat()) {
+            thread(name = "computer-start-script") { ComputerStart.writeScript(context) }
+        }
         // The preference is the source of truth, so re-apply it to the boot receiver here:
         // installs from before this read the component back and can be stuck disabled with
         // start on boot switched on.

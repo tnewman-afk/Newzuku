@@ -72,12 +72,19 @@ static jint RishTerminal_start(
     }
 
     auto called = std::make_shared<std::atomic_bool>(false);
+    auto err_done = std::make_shared<std::atomic_bool>(err_tty);
     auto func = [=]() {
         if (called->exchange(true)) {
             return;
         }
 
         LOGI("remote exit");
+
+        // What is still on its way to stderr, but not for ever: a process the command left in the
+        // background can hold it open.
+        for (int i = 0; i < 100 && !err_done->load(); i++) {
+            usleep(10 * 1000);
+        }
 
         if (tty_in_raw) {
             if (restore_fd(tty_fd, old_stdin) == 0) {
@@ -93,7 +100,7 @@ static jint RishTerminal_start(
     transfer_async(STDIN_FILENO, stdin_pipe/*, func*/);
     transfer_async(stdout_pipe, STDOUT_FILENO, func);
     if (!err_tty) {
-        transfer_async(stderr_pipe, STDERR_FILENO/*, func*/);
+        transfer_async(stderr_pipe, STDERR_FILENO, [err_done]() { err_done->store(true); });
     }
 
     auto sigwinch_handler = [](int sig) {

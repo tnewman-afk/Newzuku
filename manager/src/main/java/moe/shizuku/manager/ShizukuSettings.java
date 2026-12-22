@@ -220,6 +220,7 @@ public class ShizukuSettings {
         StartMethod.SYSTEM,
         StartMethod.ROOT,
         StartMethod.WIRELESS_NO_NETWORK,
+        StartMethod.COMPUTER,
     })
     @Retention(SOURCE)
     public @interface StartMethod {
@@ -237,6 +238,9 @@ public class ShizukuSettings {
          * enabled, since without it there is nothing to choose.
          */
         int WIRELESS_NO_NETWORK = 4;
+
+        /** ADB mode: started by a command on a computer. Nothing on the phone can do it. */
+        int COMPUTER = 5;
     }
 
     @StartMethod

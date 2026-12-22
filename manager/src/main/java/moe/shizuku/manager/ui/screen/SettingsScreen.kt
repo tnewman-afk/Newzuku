@@ -1888,6 +1888,7 @@ fun SettingsScreen(
                 if (wirelessSupported) {
                     add(ShizukuSettings.StartMethod.WIRELESS.toString() to stringResource(R.string.start_method_wireless))
                 }
+                add(ShizukuSettings.StartMethod.COMPUTER.toString() to stringResource(R.string.start_method_computer))
                 add(ShizukuSettings.StartMethod.USB.toString() to stringResource(R.string.start_method_usb))
                 add(ShizukuSettings.StartMethod.SYSTEM.toString() to stringResource(R.string.start_method_system))
                 // Offered only where it can work the same rule the home screen's root

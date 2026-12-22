@@ -49,6 +49,7 @@ public class MainActivity extends Activity {
                     case "daemon": daemon(); break;
                     case "peek": peek(); break;
                     case "spam": spam(n); break;
+                    case "badservice": badService(); break;
                     default: all();
                 }
             } catch (Throwable t) { Check.failed++; Check.log(mode, "FAIL " + t); }
@@ -72,8 +73,14 @@ public class MainActivity extends Activity {
     }
 
     private Shizuku.UserServiceArgs args(String tag, int version, boolean daemon) {
-        return new Shizuku.UserServiceArgs(new ComponentName(getPackageName(), Probe.class.getName()))
-                .processNameSuffix("probe_" + tag).tag(tag).version(version).daemon(daemon).debuggable(false);
+        Shizuku.UserServiceArgs args = new Shizuku.UserServiceArgs(new ComponentName(getPackageName(), Probe.class.getName()))
+                .processNameSuffix("probe_" + tag).tag(tag).version(version).debuggable(false);
+        try {
+            Shizuku.UserServiceArgs.class.getMethod("daemon", boolean.class).invoke(args, daemon);
+        } catch (ReflectiveOperationException ignored) {
+            // Not in version 11 of the library, where every service is a daemon.
+        }
+        return args;
     }
 
     static class Conn implements ServiceConnection {
@@ -164,11 +171,18 @@ public class MainActivity extends Activity {
         });
         run("process_destroy", () -> {
             java.lang.Process p = newProcess(new String[]{"sleep", "60"}, null, null);
-            boolean wasAlive = p.isAlive();
+            // alive() rather than isAlive(): the library's process does not override the latter, and
+            // the exception it relies on does not survive the trip, on any server.
+            Method alive = p.getClass().getMethod("alive");
+            boolean wasAlive = (Boolean) alive.invoke(p);
             p.destroy();
-            return wasAlive && p.waitFor(5, TimeUnit.SECONDS) && !p.isAlive();
+            p.waitFor();
+            return wasAlive && !(Boolean) alive.invoke(p);
         });
-        run("process_wait_timeout", () -> !newProcess(new String[]{"sleep", "3"}, null, null).waitFor(300, TimeUnit.MILLISECONDS));
+        run("process_wait_timeout", () -> {
+            java.lang.Process p = newProcess(new String[]{"sleep", "3"}, null, null);
+            return !(Boolean) p.getClass().getMethod("waitForTimeout", long.class, TimeUnit.class).invoke(p, 300L, TimeUnit.MILLISECONDS);
+        });
         run("process_not_found_throws", () -> {
             try { newProcess(new String[]{"/no/such/binary"}, null, null); return false; }
             catch (java.lang.reflect.InvocationTargetException e) { return e.getCause().getClass().getSimpleName(); }
@@ -276,6 +290,16 @@ public class MainActivity extends Activity {
             int v = (Integer) m.invoke(null, args("d", 1, true), c);
             IProbe p = c.await(3);
             return "version=" + v + " pid=" + (p == null ? "none" : p.pid());
+        });
+    }
+
+    /** A user service the server cannot start. It is that app's problem and nobody else's. */
+    private void badService() {
+        run("unstartable_service", () -> {
+            Conn c = new Conn();
+            Shizuku.bindUserService(args("bad", 1, false).processNameSuffix("it's"), c);
+            c.await(3);
+            return Shizuku.pingBinder();
         });
     }
 

@@ -102,7 +102,18 @@ class WatchdogService : Service() {
                         pendingRestart = true
                     }
 
-                    else -> {
+                    // Not at once: a server that crashed is back by itself within a moment, brought
+                    // up by the guard the starter leaves beside it, and starting another over it
+                    // would only end that one.
+                    else -> serviceScope.launch {
+                        val back = withTimeoutOrNull(GUARD_GRACE_MS) {
+                            ShizukuStateMachine.asFlow().first { it == ShizukuStateMachine.State.RUNNING }
+                        }
+                        if (back != null) {
+                            Diag.info(TAG, "Server went down and came back by itself")
+                            return@launch
+                        }
+                        if (WatchdogGuard.isExpectingDeath() || ShizukuSettings.getManuallyStopped()) return@launch
                         Diag.warn(TAG, "Server died: reporting it and starting it again")
                         showCrashNotification()
                         awaitingRecovery = true
@@ -272,6 +283,10 @@ class WatchdogService : Service() {
         // wireless method itself still waits, because before the unlock it is made in a
         // foreground service this loop does not drive.
         val lockedMethod = ShizukuSettings.getStartMethod()
+        if (lockedMethod == ShizukuSettings.StartMethod.COMPUTER) {
+            Diag.debug(TAG, "Restart attempt skipped: the start method is Computer")
+            return
+        }
         when (decideStartNow(
             applicationContext.isUserUnlockedCompat(),
             ShizukuSettings.isWatchdogStartAllowed(),
@@ -735,6 +750,9 @@ class WatchdogService : Service() {
 
     companion object {
         private const val TAG = "ShizukuWatchdog"
+
+        /** How long the guard process gets to bring a crashed server back, see starter.cpp. */
+        private const val GUARD_GRACE_MS = 6_000L
         private const val BINDER_GRACE_MS = 3000L
         private const val IN_FLIGHT_GRACE_MS = 90_000L
 

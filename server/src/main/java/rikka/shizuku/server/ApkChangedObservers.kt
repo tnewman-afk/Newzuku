@@ -44,6 +44,21 @@ object ApkChangedObservers {
     }
 
     /**
+     * Looks at every watched folder, for the server that is not allowed to watch them.
+     *
+     * SELinux refuses inotify on /data/app to the adb shell and says so nowhere this process can
+     * see: the observer is made, started, and never called. A server started from a computer
+     * therefore went on running for a manager that had been uninstalled, kept the services of
+     * apps that were gone, and never noticed an update. Looking whether a file is there is
+     * allowed, and costs one system call per folder.
+     */
+    @JvmStatic
+    fun poll() {
+        val gone = synchronized(observers) { observers.values.filter { it.isApkGone() } }
+        gone.forEach { it.onApkGone() }
+    }
+
+    /**
      * Removes [listener] from every observer and stops any observer left without listeners.
      *
      * The map is synchronized while it is iterated because an APK event removes its own
@@ -98,12 +113,20 @@ class ApkChangedObserver(private val path: String) : FileObserver(path, DELETE) 
         }
 
         if (path == "base.apk") {
-            stopWatching()
-            // Out of the map as well, or a later start() for the same folder would be handed
-            // this stopped observer back and the new listener would never hear anything.
-            observers.remove(this.path, this)
-            ArrayList(listeners).forEach { it.onApkChanged() }
+            onApkGone()
         }
+    }
+
+    /** True when the APK this was made for is not there any more. */
+    fun isApkGone(): Boolean = !File(path, "base.apk").exists()
+
+    /** Tells every listener, once, whichever of inotify and [ApkChangedObservers.poll] is first. */
+    fun onApkGone() {
+        // Out of the map first, or a later start() for the same folder would be handed this
+        // stopped observer back and the new listener would never hear anything.
+        if (!observers.remove(path, this)) return
+        stopWatching()
+        ArrayList(listeners).forEach { it.onApkChanged() }
     }
 
     /** Starts the inotify watch and logs its path. */

@@ -1,5 +1,11 @@
 package moe.shizuku.manager.ui.screen
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import moe.shizuku.manager.utils.ShizukuStateMachine
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.Image
+import androidx.compose.material.icons.rounded.Computer
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.content.Context
 import android.os.Build
@@ -103,6 +109,9 @@ fun SetupScreen(onFinish: () -> Unit) {
             when {
                 ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.ROOT ->
                     ShizukuSettings.StartMethod.ROOT
+
+                // Already running before anything was set up here: it was started from a computer.
+                ShizukuStateMachine.isRunning() -> ShizukuSettings.StartMethod.COMPUTER
 
                 wirelessSupported -> ShizukuSettings.StartMethod.WIRELESS
                 else -> ShizukuSettings.StartMethod.USB
@@ -278,10 +287,24 @@ fun SetupScreen(onFinish: () -> Unit) {
 /** Three pages, and the number is used by the step label as well as the pager. */
 private const val PAGES = 3
 
+/** The app's icon, put together the way a launcher does it. */
+@Composable
+private fun SetupLogo() {
+    Box(
+        modifier = Modifier.size(100.dp).clip(RoundedCornerShape(30.dp)),
+        contentAlignment = Alignment.Center
+    ) {
+        // The outer sixth on each side of an adaptive icon is there to be cropped.
+        val layer = Modifier.requiredSize(150.dp)
+        Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = layer)
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = layer)
+    }
+}
+
 @Composable
 private fun WelcomePage() {
     SetupPage {
-        SetupHero(Icons.Rounded.AdminPanelSettings)
+        SetupLogo()
         SetupTitle(stringResource(R.string.setup_welcome_title))
         SetupBody(stringResource(R.string.setup_welcome_body))
     }
@@ -311,6 +334,22 @@ private fun StartMethodPage(
             onClick = { onMethod(ShizukuSettings.StartMethod.ROOT) },
             trailing = {
                 if (method == ShizukuSettings.StartMethod.ROOT) {
+                    Icon(
+                        Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        )
+
+        ExpressiveCard(
+            icon = Icons.Rounded.Computer,
+            title = stringResource(R.string.setup_computer_title),
+            body = stringResource(R.string.setup_computer_body),
+            onClick = { onMethod(ShizukuSettings.StartMethod.COMPUTER) },
+            trailing = {
+                if (method == ShizukuSettings.StartMethod.COMPUTER) {
                     Icon(
                         Icons.Rounded.CheckCircle,
                         contentDescription = null,

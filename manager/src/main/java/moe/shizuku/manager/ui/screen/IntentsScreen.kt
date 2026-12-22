@@ -34,7 +34,7 @@ import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
-import moe.shizuku.manager.starter.Starter
+import moe.shizuku.manager.start.ComputerStart
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
 import rikka.core.util.ClipboardUtils
@@ -151,10 +151,10 @@ fun IntentsScreen(onBack: () -> Unit) {
                         SegmentedListItem(
                             headlineContent = { Text(stringResource(R.string.intents_adb_command)) },
                             supportingContent = {
-                                Text(Starter.adbCommand, fontFamily = FontFamily.Monospace)
+                                Text(ComputerStart.command(context), fontFamily = FontFamily.Monospace)
                             },
                             trailingContent = {
-                                PillButtonQuiet(onClick = { copy("Copied", Starter.adbCommand) }) {
+                                PillButtonQuiet(onClick = { copy("Copied", ComputerStart.command(context)) }) {
                                     Text(stringResource(R.string.intents_copy))
                                 }
                             }

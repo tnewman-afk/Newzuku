@@ -1,5 +1,6 @@
 package moe.shizuku.manager.receiver
 
+import moe.shizuku.manager.start.ComputerStart
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -161,6 +162,11 @@ object ShizukuReceiverStarter {
         }
         val lockedStart = decision == StartDecision.START_LOCKED
 
+        if (startMethod == ShizukuSettings.StartMethod.COMPUTER) {
+            startFromComputer(binderAlive, reason)
+            return
+        }
+
         // A start somebody tapped, or one following a completed pairing, gets past a start in
         // flight and replaces it by cancelling it: queued work is replaced by enqueueing over it,
         // but a start running in the foreground service is not queued work and nothing below would
@@ -224,6 +230,26 @@ object ShizukuReceiverStarter {
             userInitiated,
             lockedStart
         )
+    }
+
+    /**
+     * What a start can do when the method is a computer: replace a server that is running, using
+     * that server, or nothing at all.
+     *
+     * Falling back to another method instead is what it must not do. Somebody who chose this one
+     * does not want wireless debugging switched on behind their back, which is what a start on
+     * boot, the watchdog or an app asking for the binder would otherwise end in.
+     */
+    private fun startFromComputer(binderAlive: Boolean, reason: String) {
+        if (!binderAlive) {
+            Diag.info(AppConstants.TAG, "Start requested by $reason needs the computer: the start method is Computer")
+            return
+        }
+        WatchdogGuard.expectDeath()
+        rootScope.launch {
+            val sent = ComputerStart.restartFromRunning()
+            Diag.info(AppConstants.TAG, "Restart through the running server requested by $reason: sent=$sent")
+        }
     }
 
     /** The part of a start after its method is known. Split out because the root probe can wait. */

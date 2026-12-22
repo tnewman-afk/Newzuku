@@ -8,6 +8,7 @@ import java.io.IOException;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import moe.shizuku.server.IRemoteProcess;
 import rikka.shizuku.server.util.Logger;
@@ -18,13 +19,27 @@ public class RemoteProcessHolder extends IRemoteProcess.Stub {
     private static final Logger LOGGER = new Logger("RemoteProcessHolder");
 
     /**
-     * The holders whose owner is still being watched.
+     * How many of these the server may hold before it is told, see [setLimitListener].
      *
-     * Watching an owner costs a global reference on the server's side for as long as the owner
-     * lives, and nothing used to give one back: an app that polls with a shell command left one
-     * behind per command, together with the finished process and its buffered output, until the
-     * runtime ran out of references and took the server down with it. A holder is let go when its
-     * process has ended - noticed by the calls below, or by the next process being started.
+     * The client library keeps every process it was ever given, finished or not, for as long as
+     * its app runs, and a binder somebody holds costs this side a global reference. The runtime
+     * aborts at 51200 of those. An app that runs a command every other second gets there in about
+     * a day, and nothing on this side can make it let go: what can be done is to not be surprised.
+     */
+    private static final int LIMIT = 40_000;
+
+    private static final AtomicInteger HELD = new AtomicInteger();
+    private static volatile Runnable limitListener;
+
+    /** Called, once, when more finished processes are held than the server can live with. */
+    public static void setLimitListener(Runnable listener) {
+        limitListener = listener;
+    }
+
+    /**
+     * The holders whose owner is still being watched. A holder is let go when its process has
+     * ended - noticed by the calls below, or by the next process being started - so that the
+     * owner's death does not have to be told to every command it ever ran.
      */
     private static final Set<RemoteProcessHolder> WATCHED = ConcurrentHashMap.newKeySet();
 
@@ -38,6 +53,14 @@ public class RemoteProcessHolder extends IRemoteProcess.Stub {
         this.process = process;
 
         releaseEnded();
+
+        if (HELD.incrementAndGet() > LIMIT) {
+            Runnable listener = limitListener;
+            if (listener != null) {
+                limitListener = null;
+                listener.run();
+            }
+        }
 
         if (token != null) {
             DeathRecipient deathRecipient = () -> {
@@ -74,6 +97,12 @@ public class RemoteProcessHolder extends IRemoteProcess.Stub {
                 // Still running.
             }
         }
+    }
+
+    @Override
+    protected void finalize() throws Throwable {
+        HELD.decrementAndGet();
+        super.finalize();
     }
 
     /** Stops watching the owner: there is no process left to end on its account. */

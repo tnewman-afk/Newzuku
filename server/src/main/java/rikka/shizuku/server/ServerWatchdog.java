@@ -2,7 +2,6 @@ package rikka.shizuku.server;
 
 import android.os.Handler;
 import android.os.IBinder;
-import android.os.Process;
 import android.os.ServiceManager;
 import android.os.SystemClock;
 import android.util.Log;
@@ -114,6 +113,12 @@ public final class ServerWatchdog {
                         return;
                     }
 
+                    try {
+                        ApkChangedObservers.poll();
+                    } catch (Throwable tr) {
+                        LOGGER.w(tr, "could not look at the watched packages");
+                    }
+
                     if (stopped || SystemClock.uptimeMillis() - startedAt < STARTUP_GRACE_MS) {
                         continue;
                     }
@@ -222,7 +227,6 @@ public final class ServerWatchdog {
     /** Ends this process, which is the manager's cue to start another one. */
     private static void die() {
         stopped = true;
-        LOGGER.e("exiting so the manager can start a fresh server");
-        Process.killProcess(Process.myPid());
+        ShizukuService.restart("the watchdog found this server unable to work");
     }
 }

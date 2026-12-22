@@ -81,14 +81,17 @@ static jintArray RishHost_startHost(
 
     LOGD("istty stdin %d stdout %d stderr %d", (tty & ATTY_IN) ? 1 : 0, (tty & ATTY_OUT) ? 1 : 0, (tty & ATTY_ERR) ? 1 : 0);
 
+    // Closed on exec: the shell forked for one session otherwise kept the pipes of every other open
+    // one, and a session cannot end while somebody still holds the far end of its output. The
+    // copies made with dup2 below, which are the ones the shell uses, are not affected.
     if (!in_tty) {
-        pipe2(stdin_pipe, 0);
+        pipe2(stdin_pipe, O_CLOEXEC);
     }
     if (!out_tty) {
-        pipe2(stdout_pipe, 0);
+        pipe2(stdout_pipe, O_CLOEXEC);
     }
     if (!err_tty) {
-        pipe2(stderr_pipe, 0);
+        pipe2(stderr_pipe, O_CLOEXEC);
     }
 
     const char *pargBlock = getBytes(env, argBlock);
@@ -113,6 +116,10 @@ static jintArray RishHost_startHost(
     if (dirBlock) {
         pdir = getBytes(env, dirBlock);
     }
+
+    // For setWindowSize, which may be called after the transfers are done with theirs. Taken before
+    // they start, and closed by RishHost_closeTerminal.
+    int ptmx_control = ptmx == -1 ? -1 : fcntl(ptmx, F_DUPFD_CLOEXEC, 0);
 
     auto pid = fork();
     if (pid == -1) {
@@ -140,7 +147,11 @@ static jintArray RishHost_startHost(
         };
 
         if (in_tty) {
-            transfer_async(stdin_read, ptmx/*, func*/);
+            // A descriptor of its own. Each transfer closes both of its ends, and the one below has
+            // the same terminal: closing one number twice, in a process this busy, sooner or later
+            // closes something that belongs to another app - or aborts the server, when Android
+            // notices whose it was.
+            transfer_async(stdin_read, fcntl(ptmx, F_DUPFD_CLOEXEC, 0)/*, func*/);
         } else {
             transfer_async(stdin_read, stdin_pipe[1]/*, func*/);
             close(stdin_pipe[0]);
@@ -160,7 +171,7 @@ static jintArray RishHost_startHost(
 
         auto result = env->NewIntArray(2);
         env->SetIntArrayRegion(result, 0, 1, &pid);
-        env->SetIntArrayRegion(result, 1, 1, &ptmx);
+        env->SetIntArrayRegion(result, 1, 1, &ptmx_control);
         return result;
     } else {
         if (setsid() < 0) {
@@ -271,11 +282,15 @@ static jint RishHost_waitFor(JNIEnv *env, jclass clazz, jint pid) {
             return WEXITSTATUS(status);
         } else if (WIFSIGNALED(status)) {
             LOGD("killed by signal %d", WTERMSIG(status));
-            return 0;
+            return 128 + WTERMSIG(status);
         }
     } while (!WIFEXITED(status) && !WIFSIGNALED(status));
 
     return -1;
+}
+
+static void RishHost_closeTerminal(JNIEnv *env, jclass clazz, jint ptmx) {
+    if (ptmx != -1) close(ptmx);
 }
 
 int rikka_rish_RishHost_registerNatives(JNIEnv *env) {
@@ -284,6 +299,7 @@ int rikka_rish_RishHost_registerNatives(JNIEnv *env) {
             {"start",         "([BI[BI[BBIII)[I", (void *) RishHost_startHost},
             {"setWindowSize", "(IJ)V",            (void *) RishHost_setWindowSize},
             {"waitFor",       "(I)I",             (void *) RishHost_waitFor},
+            {"closeTerminal", "(I)V",             (void *) RishHost_closeTerminal},
     };
     return env->RegisterNatives(clazz, methods, sizeof(methods) / sizeof(methods[0]));
 }

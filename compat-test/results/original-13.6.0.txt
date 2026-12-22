@@ -1,0 +1,122 @@
+# original-13.6.0: versionName=13.6.0.r1086.2650830c, Android 16
+server_starts PASS
+api11 prompt_deny PASS
+api11 prompt_allow PASS
+api11 manager_package_visible PASS
+api11 manager_launchable PASS
+api11 permission_defined PASS by=moe.shizuku.privileged.api protection=1
+api11 ping PASS
+api11 binder_interface PASS
+api11 is_not_pre_v11 PASS
+api11 version PASS 12
+api11 uid PASS 2000
+api11 selinux_context PASS u:r:shell:s0
+api11 self_permission PASS
+api11 remote_permission_yes PASS
+api11 remote_permission_no PASS
+api11 rationale_false PASS
+api11 request_when_granted PASS
+api11 process_stdout_exit PASS
+api11 process_stderr PASS
+api11 process_stdin PASS
+api11 process_env_dir PASS
+api11 process_id_is_server PASS
+api11 process_large_output PASS
+api11 process_destroy PASS
+api11 process_wait_timeout PASS
+api11 process_not_found_throws PASS IllegalStateException
+api11 system_service_helper PASS
+api11 wrapped_binder_call PASS
+api11 wrapped_binder_privileged PASS
+api11 transact_remote_raw PASS
+api11 user_service FAIL java.lang.AssertionError: onServiceDisconnected never came
+api11 user_service_version_upgrade PASS
+api11 user_service_two_tags PASS
+api11 user_service_prints_1mb PASS
+api11 second_process_started PASS
+api11 system_property PASS not in this library
+api11 second_process PASS
+api12 prompt_deny PASS
+api12 prompt_allow PASS
+api12 manager_package_visible PASS
+api12 manager_launchable PASS
+api12 permission_defined PASS by=moe.shizuku.privileged.api protection=1
+api12 ping PASS
+api12 binder_interface PASS
+api12 is_not_pre_v11 PASS
+api12 version PASS 12
+api12 uid PASS 2000
+api12 selinux_context PASS u:r:shell:s0
+api12 self_permission PASS
+api12 remote_permission_yes PASS
+api12 remote_permission_no PASS
+api12 rationale_false PASS
+api12 request_when_granted PASS
+api12 process_stdout_exit PASS
+api12 process_stderr PASS
+api12 process_stdin PASS
+api12 process_env_dir PASS
+api12 process_id_is_server PASS
+api12 process_large_output PASS
+api12 process_destroy PASS
+api12 process_wait_timeout PASS
+api12 process_not_found_throws PASS IllegalStateException
+api12 system_service_helper PASS
+api12 wrapped_binder_call PASS
+api12 wrapped_binder_privileged PASS
+api12 transact_remote_raw PASS
+api12 user_service PASS context=true package=app.newzuku.compat.api12
+api12 user_service_version_upgrade FAIL java.lang.AssertionError: v2 not connected
+api12 user_service_two_tags PASS
+api12 user_service_prints_1mb PASS
+api12 second_process_started PASS
+api12 system_property PASS not in this library
+api12 second_process PASS
+api13 prompt_deny PASS
+api13 prompt_allow PASS
+api13 manager_package_visible PASS
+api13 manager_launchable PASS
+api13 permission_defined PASS by=moe.shizuku.privileged.api protection=1
+api13 ping PASS
+api13 binder_interface PASS
+api13 is_not_pre_v11 PASS
+api13 version PASS 13
+api13 uid PASS 2000
+api13 selinux_context PASS u:r:shell:s0
+api13 self_permission PASS
+api13 remote_permission_yes PASS
+api13 remote_permission_no PASS
+api13 rationale_false PASS
+api13 request_when_granted PASS
+api13 process_stdout_exit PASS
+api13 process_stderr PASS
+api13 process_stdin PASS
+api13 process_env_dir PASS
+api13 process_id_is_server PASS
+api13 process_large_output PASS
+api13 process_destroy PASS
+api13 process_wait_timeout PASS
+api13 process_not_found_throws PASS IllegalStateException
+api13 system_service_helper PASS
+api13 wrapped_binder_call PASS
+api13 wrapped_binder_privileged PASS
+api13 transact_remote_raw PASS
+api13 user_service PASS context=true package=app.newzuku.compat.api13
+api13 user_service_version_upgrade FAIL java.lang.AssertionError: v2 not connected
+api13 user_service_two_tags PASS
+api13 user_service_prints_1mb PASS
+api13 second_process_started PASS
+api13 system_property PASS not in this library
+api13 second_process PASS
+api13 app_woken_on_start PASS
+api13 request_permission PASS already granted after restart
+rish_exported_now FAIL runs=5 ran=5 wrong=5 e.g. exit=0 out=2000 err=
+rish_exported_from_original FAIL runs=5 ran=5 wrong=5 e.g. exit=0 out=2000 err=
+api13 daemon_service PASS
+api13 daemon_outlives_app PASS
+api13 race PASS calls=115688 errors=0 first=null
+api13 leak ran=4000 errors=0
+api13 DONE leak passed=0 failed=0
+api13 unstartable_service FAIL
+api13 server_references before=307 after_4000_commands=4307
+server_survived FAIL

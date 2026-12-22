@@ -10,14 +10,14 @@ import android.util.Log;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
-import java.util.HashMap;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map;
 
 public abstract class RishService {
 
     private static final String TAG = "RishService";
 
-    private static final Map<Integer, RishHost> HOSTS = new HashMap<>();
+    private static final Map<Integer, RishHost> HOSTS = new ConcurrentHashMap<>();
 
     private static final boolean IS_ROOT = Os.getuid() == 0;
 
@@ -52,6 +52,8 @@ public abstract class RishService {
         host.start();
         Log.d(TAG, "Forked " + host.getPid());
 
+        // Sessions whose client was killed before it asked for the exit code.
+        HOSTS.values().removeIf(RishHost::isForgotten);
         HOSTS.put(callingPid, host);
     }
 
@@ -76,7 +78,9 @@ public abstract class RishService {
             return -1;
         }
 
-        return host.getExitCode();
+        int exitCode = host.getExitCode();
+        HOSTS.remove(callingPid, host);
+        return exitCode;
     }
 
     public abstract void enforceCallingPermission(String func);

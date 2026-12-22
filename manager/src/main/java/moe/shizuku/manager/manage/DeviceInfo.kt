@@ -739,6 +739,7 @@ object DeviceInfo {
                 ShizukuSettings.StartMethod.USB -> "USB debugging"
                 ShizukuSettings.StartMethod.SYSTEM -> "System"
                 ShizukuSettings.StartMethod.ROOT -> "Root"
+                ShizukuSettings.StartMethod.COMPUTER -> "Computer (ADB)"
                 else -> "Not started by this app"
             },
             transport = when (ShizukuSettings.getLastAdbTransport()) {

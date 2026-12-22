@@ -9,6 +9,8 @@
 #include <sys/stat.h>
 #include <sys/system_properties.h>
 #include <sys/wait.h>
+#include <sys/prctl.h>
+#include <csignal>
 #include <cerrno>
 #include <cstdarg>
 #include <string>
@@ -62,6 +64,16 @@ static void log_to_manager(const char *fmt, ...) {
 #define EXIT_FATAL_BINDER_BLOCKED_BY_SELINUX 10
 
 #define SERVER_NAME "shizuku_server"
+#define GUARD_NAME "shizuku_guard"
+
+/**
+ * The exit code a server uses to be started again: ServerConstants.EXIT_RESTART.
+ */
+#define EXIT_RESTART 64
+
+/** How many times in a row the guard starts a server that does not last this long. */
+#define GUARD_MAX_RESTARTS 5
+#define GUARD_STABLE_SECONDS 60
 
 /** How many times to exec the server before giving up, and how far apart. */
 #define SERVER_ATTEMPTS 16
@@ -194,6 +206,98 @@ v_current = (uintptr_t) v + v_size - sizeof(char *); \
     }
 }
 
+static char *s_argv0 = nullptr;
+static size_t s_argv_size = 0;
+
+/** Gives this process a name of its own, so that the next starter can tell what it is. */
+static void set_process_name(const char *name) {
+    prctl(PR_SET_NAME, name, 0, 0, 0);
+    if (s_argv0 != nullptr && s_argv_size > strlen(name)) {
+        memset(s_argv0, 0, s_argv_size);
+        strcpy(s_argv0, name);
+    }
+}
+
+/**
+ * Whether the way a server ended means that it failed, rather than that somebody ended it.
+ *
+ * SIGKILL is not a failure: it is how the next starter clears the way for itself, and how adbd
+ * takes its children with it, this process included.
+ */
+static bool should_restart(int status) {
+    if (WIFEXITED(status)) return WEXITSTATUS(status) == EXIT_RESTART;
+    if (!WIFSIGNALED(status)) return false;
+    switch (WTERMSIG(status)) {
+        case SIGABRT:
+        case SIGSEGV:
+        case SIGBUS:
+        case SIGILL:
+        case SIGFPE:
+        case SIGTRAP:
+        case SIGSYS:
+            return true;
+        default:
+            return false;
+    }
+}
+
+/**
+ * Runs the server and stays behind to start it again if it crashes.
+ *
+ * A crash used to be the end of it until somebody opened the app and went through wireless
+ * debugging once more, or found a computer: starting over needs adb, but this process already has
+ * what adb gives. It costs next to nothing, being asleep in waitpid for as long as the server is
+ * well. A server that keeps failing is left alone after a few attempts.
+ */
+[[noreturn]] static void guard_server(int pid_pipe, const char *path, const char *main_class,
+                                      const char *process_name) {
+    set_process_name(GUARD_NAME);
+
+    int restarts = 0;
+    for (;;) {
+        time_t started = time(nullptr);
+        pid_t pid = fork();
+        if (pid == -1) {
+            perrorf("fatal: can't fork\n");
+            exit(EXIT_FATAL_FORK);
+        }
+        if (pid == 0) {
+            if (pid_pipe != -1) close(pid_pipe);
+            // Run to completion on success, because the server replaces this process image;
+            // on failure try again, and if nothing works say so rather than disappearing.
+            for (int attempt = 0; attempt < SERVER_ATTEMPTS; attempt++) {
+                run_server(path, main_class, process_name);
+                usleep(SERVER_ATTEMPT_INTERVAL_US);
+            }
+            perrorf("fatal: can't start the server after %d attempts\n", SERVER_ATTEMPTS);
+            exit(EXIT_FATAL_APP_PROCESS);
+        }
+
+        if (pid_pipe != -1) {
+            write(pid_pipe, &pid, sizeof(pid));
+            close(pid_pipe);
+            pid_pipe = -1;
+        }
+
+        int status = 0;
+        while (waitpid(pid, &status, 0) == -1 && errno == EINTR);
+        int code = WIFEXITED(status) ? WEXITSTATUS(status) : 128 + WTERMSIG(status);
+        if (!should_restart(status)) exit(code);
+
+        if (time(nullptr) - started > GUARD_STABLE_SECONDS) restarts = 0;
+        if (++restarts > GUARD_MAX_RESTARTS) {
+            perrorf("warn: the server failed %d times in a row (%d), giving up\n", restarts, code);
+            exit(code);
+        }
+        if (access(path, R_OK) != 0) {
+            perrorf("warn: the server failed (%d) and the manager has moved, not restarting\n", code);
+            exit(code);
+        }
+        perrorf("warn: the server failed (%d), starting it again\n", code);
+        usleep(300 * 1000 * restarts);
+    }
+}
+
 static void start_server(const char *path, const char *main_class, const char *process_name) {
     int fds[2];
     if (pipe(fds) < 0) {
@@ -220,26 +324,15 @@ static void start_server(const char *path, const char *main_class, const char *p
                 if (fd > 2) close(fd);
             }
             
-            char ready = 1;
-            write(fds[1], &ready, 1);
-            close(fds[1]);
-
-            // Run to completion on success, because the server replaces this process image;
-            // on failure try again, and if nothing works say so rather than disappearing.
-            for (int attempt = 0; attempt < SERVER_ATTEMPTS; attempt++) {
-                run_server(path, main_class, process_name);
-                usleep(SERVER_ATTEMPT_INTERVAL_US);
-            }
-            perrorf("fatal: can't start the server after %d attempts\n", SERVER_ATTEMPTS);
-            exit(EXIT_FATAL_APP_PROCESS);
+            guard_server(fds[1], path, main_class, process_name);
         }
         default: {
             close(fds[1]);
-            char ready;
-            read(fds[0], &ready, 1);
+            pid_t server_pid = -1;
+            read(fds[0], &server_pid, sizeof(server_pid));
             close(fds[0]);
 
-            info("info: shizuku_server pid is %d\n", pid);
+            info("info: shizuku_server pid is %d\n", server_pid);
 
             // Watch the child for a few seconds instead of assuming it survived. The manager
             // waits a minute for a binder, and "the server was forked" is not "the server is
@@ -475,6 +568,10 @@ static void open_manager_log(const char *manager_path) {
 }
 
 int main(int argc, char *argv[]) {
+    // The arguments lie one after the other, and are what other processes see as the name.
+    s_argv0 = argv[0];
+    s_argv_size = argv[argc - 1] + strlen(argv[argc - 1]) + 1 - argv[0];
+
     std::string apk_path;
     for (int i = 0; i < argc; ++i) {
         if (strncmp(argv[i], "--apk=", 6) == 0) {
@@ -541,11 +638,16 @@ int main(int argc, char *argv[]) {
     printf("info: checking for existing server processes...\n");
     fflush(stdout);
 
+    // The guards first, or one of them could start its server again behind our back.
+    foreach_proc([](pid_t pid) {
+        if (is_shizuku_process(pid, GUARD_NAME, nullptr)) kill(pid, SIGKILL);
+    });
+
     s_killed_count = 0;
     foreach_proc([](pid_t pid) {
         if (pid == getpid()) return;
 
-        if (!is_shizuku_server(pid, SERVER_NAME))
+        if (!is_shizuku_process(pid, SERVER_NAME, SERVER_CLASS_PATH))
             return;
 
         printf("info: found active server process %d\n", pid);

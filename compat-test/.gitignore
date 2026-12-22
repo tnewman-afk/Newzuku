@@ -2,3 +2,5 @@
 /app/build
 /.gradle
 /local.properties
+/results/rish
+/results/rish.apk

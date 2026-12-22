@@ -58,6 +58,7 @@ fun startMethodLabelRes(@ShizukuSettings.StartMethod method: Int): Int = when (m
     ShizukuSettings.StartMethod.USB -> R.string.start_method_usb
     ShizukuSettings.StartMethod.SYSTEM -> R.string.start_method_system
     ShizukuSettings.StartMethod.ROOT -> R.string.start_method_root
+    ShizukuSettings.StartMethod.COMPUTER -> R.string.start_method_computer
     else -> R.string.start_method_wireless
 }
 
@@ -71,6 +72,7 @@ fun runningStartMethodLabelRes(): Int? = when (ShizukuSettings.getRunningStartMe
     ShizukuSettings.StartMethod.USB -> R.string.start_method_usb
     ShizukuSettings.StartMethod.SYSTEM -> R.string.start_method_system
     ShizukuSettings.StartMethod.ROOT -> R.string.start_method_root
+    ShizukuSettings.StartMethod.COMPUTER -> R.string.start_method_computer
     else -> null
 }
 
