@@ -46,6 +46,12 @@ public class ShizukuSettings {
 
         /** The mode that watch is holding, or -1 when it is not holding one. */
         public static final String KEY_RINGER_LOCK_MODE = "ringer_lock_mode";
+
+        /** Whether Xiaomi's Ultra battery saver is turned on when the battery is nearly empty. */
+        public static final String KEY_ULTRA_BATTERY_SAVER = "ultra_battery_saver";
+
+        /** Whether that was done already for this run down, until the phone is charged again. */
+        public static final String KEY_ULTRA_BATTERY_SAVER_SPENT = "ultra_battery_saver_spent";
         public static final String KEY_LANGUAGE = "language";
         public static final String KEY_TRANSLATION = "translation";
         public static final String KEY_TRANSLATION_CONTRIBUTORS = "translation_contributors";
@@ -358,6 +364,23 @@ public class ShizukuSettings {
 
     public static void setRingerLockMode(int mode) {
         getPreferences().edit().putInt(Keys.KEY_RINGER_LOCK_MODE, mode).apply();
+    }
+
+    public static boolean getUltraBatterySaver() {
+        return getPreferences().getBoolean(Keys.KEY_ULTRA_BATTERY_SAVER, false);
+    }
+
+    public static void setUltraBatterySaver(boolean enable) {
+        getPreferences().edit().putBoolean(Keys.KEY_ULTRA_BATTERY_SAVER, enable).apply();
+    }
+
+    public static boolean getUltraBatterySaverSpent() {
+        return getPreferences().getBoolean(Keys.KEY_ULTRA_BATTERY_SAVER_SPENT, false);
+    }
+
+    /** Written at once: the saver ends this process a moment after it is set. */
+    public static void setUltraBatterySaverSpent(boolean spent) {
+        getPreferences().edit().putBoolean(Keys.KEY_ULTRA_BATTERY_SAVER_SPENT, spent).commit();
     }
 
     /** The newest release a background check has already offered in a notification. */

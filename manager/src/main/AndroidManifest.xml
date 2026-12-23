@@ -16,6 +16,7 @@
 
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!--
     The watchdog's backstop alarm. Declared rather than assumed: an app targeting Android 14 or
     later is not granted exact alarms by default, and this one asks only for the runtime-revocable
@@ -136,6 +137,9 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+
+        <!-- Xiaomi's Ultra battery saver lives here, and says whether the phone has it. -->
+        <package android:name="com.miui.securitycenter" />
 
         <!-- Without this, Android 11+ hides every other app's accessibility service and the
              manager would be a list of this app's own. -->
@@ -390,6 +394,30 @@
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Holds the ringer mode at the value it had before the device locked, and puts it back if it is changed from the lock screen. The user turns this on with a switch, and the ongoing notification is where the watch can be stopped." />
+        </service>
+
+        <!-- Turns Xiaomi's Ultra battery saver on at 4%. The battery level is only sent to a running
+             process, and this has to be one after hours with the screen off. -->
+        <service
+            android:name=".service.UltraBatterySaverService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Watches the battery level and turns on the phone's own Ultra battery saver when it is nearly empty, so that the phone does not run out and restart. The user turns this on with a switch." />
+        </service>
+
+        <!-- Finds the button in HyperOS's own low battery notification. It is given notification
+             access by the shell for the seconds that takes, and never keeps it. -->
+        <service
+            android:name=".service.BatteryNotificationReader"
+            android:exported="true"
+            android:label="@string/ultra_saver_title"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
 
         <!-- One tile per whole-feature switch. They call the same code the screens do, so a

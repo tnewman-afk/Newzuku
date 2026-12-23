@@ -106,6 +106,16 @@ otherwise.
 - *Shizuku-Next:* the log on shared storage has a size limit, and is no longer written to each time
   any app opens.
 
+## Ultra battery saver on Xiaomi phones
+
+A phone that runs out of battery restarts, and a service started over ADB does not come back from that
+by itself. On Xiaomi phones that have Ultra battery saver, Settings starts with a switch that turns it
+on at 4%. The service keeps running through it. It is off by default.
+
+HyperOS lets no other app turn the saver on, so Newzuku presses the button in the notification HyperOS
+shows at 5%. It gives itself notification access for the few seconds that takes, looks at that one
+notification, and gives the access back. If the button is not there, it asks you to turn the saver on.
+
 ## Compatibility
 
 [`compat-test/`](compat-test) has three small apps built with the client library as published for

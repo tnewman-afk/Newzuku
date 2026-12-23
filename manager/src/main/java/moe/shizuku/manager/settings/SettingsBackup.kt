@@ -12,6 +12,7 @@ import moe.shizuku.manager.manage.FirewallKey
 import moe.shizuku.manager.manage.PackageTools
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.RingerLockService
+import moe.shizuku.manager.service.UltraBatterySaverService
 import moe.shizuku.manager.shell.ShellBookmarks
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.worker.UpdateCheckWorker
@@ -86,7 +87,8 @@ object SettingsBackup {
         "running_start_method",
         "ringer_lock_mode",
         "server_ran_since_boot",
-        "setup_done"
+        "setup_done",
+        "ultra_battery_saver_spent"
     )
 
     /** The values remembered to put a hidden setting back, which are not settings themselves. */
@@ -261,6 +263,7 @@ object SettingsBackup {
         AccessibilityKeepAliveService.refresh(context)
         HidingWatchService.refresh(context)
         RingerLockService.refresh(context)
+        UltraBatterySaverService.refresh(context)
         UpdateCheckWorker.schedule(context)
 
         if (backup.autostart != null && oldAutostart != null) {

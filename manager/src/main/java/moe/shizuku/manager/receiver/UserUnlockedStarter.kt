@@ -13,6 +13,7 @@ import moe.shizuku.manager.ktx.registerNotExportedReceiver
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.service.RingerLockService
+import moe.shizuku.manager.service.UltraBatterySaverService
 import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.BootTimeline
@@ -111,6 +112,7 @@ object UserUnlockedStarter {
         // The sound lock cannot start before the unlock either, and it has to be running before
         // the first lock to know the mode that lock should keep.
         RingerLockService.startIfEnabled(context, "user unlocked")
+        UltraBatterySaverService.startIfEnabled(context, "user unlocked")
     }
 
     private val watchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

@@ -30,8 +30,8 @@ subprojects { subproject ->
 // the same app. The number goes on from Shizuku (13) and Shizuku-Next (14): some client apps
 // compare it, and it must never look older than what they expect.
 ext {
-    versionCode = 15001
-    versionName = "15.0.1"
+    versionCode = 15002
+    versionName = "15.0.2"
     // "owner/name" of the GitHub repository releases are published in. Empty means there is none,
     // and then the app has no update check and no links to one: an update from anywhere else is
     // signed with another key and could not be installed over this app.

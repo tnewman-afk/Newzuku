@@ -9,6 +9,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.appcompat.app.AppCompatDelegate
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.BatterySaver
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Code
@@ -111,6 +113,7 @@ import moe.shizuku.manager.BuildConfig
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.settings.BugReportDialogActivity
+import moe.shizuku.manager.manage.UltraBatterySaver
 import moe.shizuku.manager.settings.SettingsBackup
 import moe.shizuku.manager.ui.Detail
 import moe.shizuku.manager.ui.televisionReturnFocus
@@ -229,6 +232,14 @@ fun SettingsScreen(
 
     var startOnBoot by remember { mutableStateOf(ShizukuSettings.getStartOnBoot(context)) }
     var watchdog by remember { mutableStateOf(ShizukuSettings.getWatchdog()) }
+    val ultraSaverSupported = remember { UltraBatterySaver.isSupported(context) }
+    var ultraSaver by remember { mutableStateOf(ShizukuSettings.getUltraBatterySaver()) }
+
+    fun setUltraSaver(enable: Boolean) {
+        UltraBatterySaver.setEnabled(context, enable)
+        ultraSaver = enable
+    }
+
     var autoDisableUsb by remember { mutableStateOf(ShizukuSettings.getAutoDisableUsbDebugging()) }
     var autoDisableUsbAfterStart by remember {
         mutableStateOf(ShizukuSettings.getAutoDisableUsbDebuggingAfterStart())
@@ -526,6 +537,19 @@ fun SettingsScreen(
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
             if (currentSection == null) {
+                // First on the phones that have it, ahead of the categories: running out of battery
+                // is what stops the service on them, and nobody would look for this under Startup.
+                if (ultraSaverSupported) {
+                    item {
+                        UltraBatterySaverCard(ultraSaver) { checked ->
+                            if (checked && needsBatteryPrompt(context)) {
+                                batteryPrompt = { setUltraSaver(true) }
+                            } else {
+                                setUltraSaver(checked)
+                            }
+                        }
+                    }
+                }
                 item {
                     SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
                         SettingsSection.entries.forEach { target ->
@@ -593,6 +617,20 @@ fun SettingsScreen(
                                     }
                                 }
                         )
+                    }
+                    if (!ultraSaverSupported && !EnvironmentUtils.isTelevision()) {
+                        item {
+                            SegmentedListItem(
+                                centerSlots = true,
+                                enabled = false,
+                                leadingContent = { SettingsIcon(Icons.Outlined.BatterySaver) },
+                                headlineContent = { Text(stringResource(R.string.ultra_saver_title)) },
+                                supportingContent = { Text(stringResource(R.string.ultra_saver_unsupported)) },
+                                switchState = false,
+                                switchEnabled = false,
+                                onSwitchChange = {}
+                            )
+                        }
                     }
                     item {
                         // A switch whose whole effect is one write to the settings provider,
@@ -2065,6 +2103,40 @@ private fun SettingsSectionHeader(
  * outline to run an eye down, which is what makes a long list of switches scannable. Tinted
  * as secondary content for the same reason, so the titles stay the first thing seen.
  */
+/** The one setting that stands out, on the Xiaomi phones it is for. */
+@Composable
+private fun UltraBatterySaverCard(checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        shape = MaterialTheme.shapes.large
+    ) {
+        Row(
+            modifier = Modifier
+                .toggleable(value = checked, role = Role.Switch, onValueChange = onCheckedChange)
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Outlined.BatterySaver, contentDescription = null, modifier = Modifier.size(28.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = stringResource(R.string.ultra_saver_title),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.ultra_saver_summary),
+                    modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+            ExpressiveSwitch(checked = checked, onCheckedChange = null)
+        }
+    }
+}
+
 @Composable
 private fun SettingsIcon(icon: ImageVector) {
     Icon(

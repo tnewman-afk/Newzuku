@@ -819,6 +819,13 @@
     <string name="settings_secure_quick_tiles_summary">Block quick tile changes while the phone is locked.</string>
     <string name="settings_require_grant_authentication">Confirm app grants</string>
     <string name="settings_require_grant_authentication_summary">Ask for biometrics or screen lock before giving an app access to Shizuku.</string>
+    <string name="ultra_saver_title">Ultra battery saver at 4%</string>
+    <string name="ultra_saver_summary">Turns on Xiaomi\'s Ultra battery saver before the phone runs out, so Shizuku does not have to be started again. It closes your other apps.</string>
+    <string name="ultra_saver_unsupported">Only for Xiaomi phones that have Ultra battery saver</string>
+    <string name="ultra_saver_notification_watching">Waiting for the battery to reach %1$d%%.</string>
+    <string name="ultra_saver_alert_channel">Battery nearly empty</string>
+    <string name="ultra_saver_by_hand_title">%1$d%% left: turn on Ultra battery saver</string>
+    <string name="ultra_saver_by_hand_text">It could not be turned on for you. Tap to open it, or Shizuku will stop when the phone runs out.</string>
     <string name="settings_watchdog">Watchdog</string>
     <string name="settings_watchdog_summary">Restart Shizuku automatically if it crashes</string>
     <string name="settings_auto_disable_wireless_debugging">Disable wireless debugging</string>

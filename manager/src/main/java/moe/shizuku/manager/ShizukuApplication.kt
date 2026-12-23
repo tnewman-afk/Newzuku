@@ -14,6 +14,7 @@ import moe.shizuku.manager.receiver.UserUnlockedStarter
 import moe.shizuku.manager.receiver.WatchdogAlarmReceiver
 import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.RingerLockService
+import moe.shizuku.manager.service.UltraBatterySaverService
 import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.utils.AppLocale
 import moe.shizuku.manager.utils.BootTimeline
@@ -112,6 +113,7 @@ class ShizukuApplication : Application() {
         // The sound lock has no keyguard change to listen to either, so the same process start,
         // unlock and boot paths that bring the hiding watch back bring it back too.
         RingerLockService.startIfEnabled(context, "process start")
+        UltraBatterySaverService.startIfEnabled(context, "process start")
 
         // This widget reads Binder availability even when the manager UI was never opened.
         val refreshAutostartWidget = {
