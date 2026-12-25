@@ -4,12 +4,13 @@
 
 <br>
 
+[![Release](https://img.shields.io/github/v/release/tnewman-afk/Newzuku?style=flat-square&labelColor=0D1538&color=35E3D0&label=release)](../../releases/latest)
 ![Android 7+](https://img.shields.io/badge/Android-7%2B-35E3D0?style=flat-square&labelColor=0D1538)
 ![Root optional](https://img.shields.io/badge/root-optional-8FB4FF?style=flat-square&labelColor=0D1538)
 ![Compatibility 118 of 121](https://img.shields.io/badge/compatibility-118%20of%20121-35E3D0?style=flat-square&labelColor=0D1538)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-B7A6FF?style=flat-square&labelColor=0D1538)](LICENSE)
 
-**[Install](#installing)** · **[Start from a computer](#starting-it-from-a-computer-adb)** · **[What is fixed](#what-is-fixed)** · **[Test results](#compatibility)** · **[Build](#building)**
+**[Download](../../releases/latest)** · **[Install](#installing)** · **[Start from a computer](#starting-it-from-a-computer-adb)** · **[What is fixed](#what-is-fixed)** · **[Test results](#compatibility)** · **[Build](#building)**
 
 </div>
 
@@ -49,12 +50,9 @@ package name, so there can only be one, and Android will not install it over a c
 somebody else:
 
 1. Uninstall Shizuku, or whichever fork you have.
-2. Install the Newzuku APK and start it as usual: wireless debugging, a computer, or root.
+2. Install the APK from the [latest release](../../releases/latest) and start it as usual: wireless debugging, a computer, or root.
 
 Apps you had already allowed stay allowed. The list is kept outside the app and survives the switch.
-
-> [!NOTE]
-> If there is no APK on the [releases page](../../releases) yet, [build it](#building): one command.
 
 ## Starting it from a computer (ADB)
 
