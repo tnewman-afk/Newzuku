@@ -1,18 +1,46 @@
 <div align="center">
 
-<img src="docs/brand/newzuku.svg" width="128" alt="Newzuku">
+<img src="docs/brand/banner.svg" width="100%" alt="Newzuku: a modern Shizuku. Every app made for the original works with it, unchanged.">
 
-# Newzuku
+<br>
 
-A modern Shizuku. Every app made for the original works with it, unchanged.
+![Android 7+](https://img.shields.io/badge/Android-7%2B-35E3D0?style=flat-square&labelColor=0D1538)
+![Root optional](https://img.shields.io/badge/root-optional-8FB4FF?style=flat-square&labelColor=0D1538)
+![Compatibility 118 of 121](https://img.shields.io/badge/compatibility-118%20of%20121-35E3D0?style=flat-square&labelColor=0D1538)
+[![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-B7A6FF?style=flat-square&labelColor=0D1538)](LICENSE)
+
+**[Install](#installing)** · **[Start from a computer](#starting-it-from-a-computer-adb)** · **[What is fixed](#what-is-fixed)** · **[Test results](#compatibility)** · **[Build](#building)**
 
 </div>
 
-Newzuku lets ordinary apps use system APIs with the rights of ADB or root. It is built on
-[Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next), which continues
+Newzuku lets ordinary apps use system APIs with the rights of ADB or root. If an app says it needs
+Shizuku, it works with Newzuku, with no changes and no new version of the app.
+
+It is built on [Shizuku-Next](https://github.com/rushiranpise/Shizuku-Next), which continues
 [thedjchi's fork](https://github.com/thedjchi/Shizuku) of the original
-[Shizuku](https://github.com/RikkaApps/Shizuku). It has everything they have, and fixes bugs that
-are in all of them.
+[Shizuku](https://github.com/RikkaApps/Shizuku). It has everything they have, and fixes bugs that are
+in all of them.
+
+## The short version
+
+| | Shizuku 13.6 | Newzuku |
+|---|---|---|
+| **The service crashes** | Stays down until you start it by hand | A guard brings it back within a second or two, and apps reconnect |
+| **One app's helper fails to start** | Can take the service down for every app | Only that helper fails |
+| **An app runs thousands of shell commands** | About 24 KB kept for each, until memory runs out | Keeps next to nothing |
+| **You take away a closed app's permission** | Its helper keeps full access until a restart | Stopped at once |
+| **Apps in a dual-apps or private space** | Refused without asking you | The normal prompt |
+| **`rish` exit codes** | Always `0` | The command's own |
+
+## How it works
+
+```mermaid
+flowchart LR
+  A["Your app<br/>built for Shizuku"] -- asks --> N["Newzuku service<br/>ADB or root rights"]
+  N -- calls --> S["Android system APIs"]
+  U["You"] -- allow or deny --> N
+  G["Guard process"] -. restarts it after a crash .-> N
+```
 
 ## Installing
 
@@ -24,6 +52,9 @@ somebody else:
 2. Install the Newzuku APK and start it as usual: wireless debugging, a computer, or root.
 
 Apps you had already allowed stay allowed. The list is kept outside the app and survives the switch.
+
+> [!NOTE]
+> If there is no APK on the [releases page](../../releases) yet, [build it](#building): one command.
 
 ## Starting it from a computer (ADB)
 
@@ -49,7 +80,8 @@ Root and wireless debugging work as they did.
 Each of these is in the original Shizuku 13.6 and in Shizuku-Next 14.0.47, except where it says
 otherwise.
 
-**The service stopping by itself**
+<details open>
+<summary><b>The service stopping by itself</b></summary>
 
 - One app's helper process failing to start could take the whole service down for every app.
 - Closing a `rish` session closed the same file twice, which could crash the service.
@@ -64,7 +96,10 @@ otherwise.
   Android limits to about fifty thousand, so the service replaces itself in good time before that.
 - *Shizuku-Next:* its own watchdog could end a healthy service that had only been paused.
 
-**Permissions**
+</details>
+
+<details>
+<summary><b>Permissions</b></summary>
 
 - Taking permission away from an app that was closed left its background helper running, with full
   access, until the next restart. It is stopped at once now.
@@ -72,7 +107,10 @@ otherwise.
   about. They get the normal prompt.
 - Two copies of one app, in two profiles, were handed the same helper process. Each has its own.
 
-**Starting from a computer**
+</details>
+
+<details>
+<summary><b>Starting from a computer</b></summary>
 
 - The `start.sh` that most guides still name is back. Later versions had only a command with a random
   part in it that changed with every update.
@@ -80,12 +118,18 @@ otherwise.
   version by itself. Where Android refuses the ADB shell the kind of file watch this relied on, it
   also never noticed the app being uninstalled. It does now.
 
-**`rish`**
+</details>
+
+<details>
+<summary><b><code>rish</code></b></summary>
 
 - The exit code was always 0. It is the command's own.
 - Normal output came out as errors at random, and real errors were lost.
 
-**Compatibility that Shizuku-Next had lost**
+</details>
+
+<details>
+<summary><b>Compatibility that Shizuku-Next had lost</b></summary>
 
 - Allowed apps are started when the service starts, so automations and launchers are back at work
   after a reboot without being opened. Apps you never allowed, and ones you force-stopped, are left alone.
@@ -94,7 +138,10 @@ otherwise.
 - `rish` prints what the command prints and nothing else. It had a greeting that ended up in scripts.
 - The settings link on the system's App info page works.
 
-**Smaller things**
+</details>
+
+<details>
+<summary><b>Smaller things</b></summary>
 
 - *Shizuku-Next:* starting the service killed every process that had `shizuku_server` anywhere in its
   command line, such as a script that was only checking on it.
@@ -105,6 +152,8 @@ otherwise.
   the app no longer claims it was applied.
 - *Shizuku-Next:* the log on shared storage has a size limit, and is no longer written to each time
   any app opens.
+
+</details>
 
 ## Ultra battery saver on Xiaomi phones
 
@@ -118,14 +167,23 @@ notification, and gives the access back. If the button is not there, it asks you
 
 ## Compatibility
 
-[`compat-test/`](compat-test) has three small apps built with the client library as published for
-Shizuku 11, 12 and 13, and a script that installs them, answers the permission prompts and runs the
-same checks against whichever manager is installed:
+Both managers ran the same checks on Android 16, using apps built with the client library as published
+for Shizuku 11, 12 and 13:
+
+| | Passed | Failed |
+|---|:---:|:---:|
+| **Newzuku** 15.0.1 | **118** | 3 |
+| Shizuku 13.6.0 | 111 | 7 |
+
+The three that fail on Newzuku fail on the original too. Every line is in
+[`compat-test/results`](compat-test/results). To run it yourself:
 
 ```
 gradlew -p compat-test assembleDebug
 python compat-test/run.py SERIAL LABEL
 ```
+
+The script installs the apps, answers the permission prompts and checks whichever manager is installed.
 
 ## Building
 
