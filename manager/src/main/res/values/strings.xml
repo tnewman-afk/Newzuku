@@ -745,9 +745,12 @@
     <string name="intents_watchdog_toggle">Watchdog toggle</string>
     <string name="intents_adb_command">Start from a computer (ADB)</string>
     <string name="home_computer_steps">Turn on USB debugging in Developer options, connect the phone, and run this on the computer:</string>
-    <string name="home_computer_stop_title">Stop Shizuku?</string>
+    <!-- Asked, under "Are you sure?", before anything that would end the service. -->
+    <string name="confirm_stop_message">This will stop Shizuku.</string>
+    <string name="confirm_stop_maybe_message">This can stop Shizuku.</string>
+    <string name="confirm_stop_hiding_message">Shizuku can stop when you open an app on this list.</string>
+    <string name="confirm_stop_after_start_message">Shizuku can stop right after it starts.</string>
     <string name="home_computer_stop_body">You will need the computer to start it again. To only refresh it, use Restart, which does not.</string>
-    <string name="home_computer_stop_action">Stop</string>
     <string name="home_computer_note">Once is enough. It keeps running after you unplug, until the phone restarts. Leave USB debugging on.</string>
     <string name="intents_status_broadcast">Status broadcast</string>
     <string name="intents_status_broadcast_extra">status extra: 1 = running, 0 = not</string>

@@ -19,7 +19,9 @@ import moe.shizuku.manager.MainActivity
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.manage.LabSwitch
+import moe.shizuku.manager.manage.SwitchConfirmActivity
 import moe.shizuku.manager.manage.SwitchIcon
+import moe.shizuku.manager.start.StopGuard
 
 /**
  * One whole-feature switch as a tile in the shade.
@@ -58,7 +60,17 @@ abstract class LabTileService(private val switch: LabSwitch) : TileService() {
             // still writes without the server, so the tap turns it on. Only a feature that could
             // not be moved at all - most often one that needs a server that is not there - lands
             // here with nothing.
-            val current = readState()
+            val current = switch.readState()
+
+            // A shade is the easiest place there is to hit the wrong switch, and a tile has no
+            // dialog of its own, so the one that would stop Shizuku asks in an activity.
+            if (StopGuard.switchWarningAfterBinder(switch, LabSwitch.tapTurnsOn(current)) != null) {
+                withContext(Dispatchers.Main) {
+                    open(SwitchConfirmActivity.intent(this@LabTileService, switch))
+                }
+                return@launch
+            }
+
             if (switch.toggle(this@LabTileService, current) == null) {
                 // Opening the app is where that is fixed; the tile already says Unavailable, and
                 // a tap that did nothing would be read as a broken tile.
@@ -68,7 +80,7 @@ abstract class LabTileService(private val switch: LabSwitch) : TileService() {
 
             LabSwitch.notifyChanged(this@LabTileService, switch)
 
-            val state = readState()
+            val state = switch.readState()
             show(state)
             switch.announce(this@LabTileService, state)
         }
@@ -80,28 +92,12 @@ abstract class LabTileService(private val switch: LabSwitch) : TileService() {
     }
 
     private fun refresh() {
-        scope.launch { show(readState()) }
+        scope.launch { show(switch.readState()) }
     }
 
     /** Whether the keyguard is up, which is when a secured tile may not change anything. */
     private fun keyguardLocked(): Boolean =
         (getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager)?.isKeyguardLocked == true
-
-    /**
-     * The state, waited for a moment when it cannot be read yet.
-     *
-     * A process that has just been started - after an update, or after the system reclaimed it -
-     * has no binder in it for the first moment, and the server hands one over as soon as it sees
-     * the process. Saying Unavailable during that window would be true for a second and wrong for
-     * the rest of the day.
-     */
-    private fun readState(): Boolean? {
-        repeat(3) { attempt ->
-            switch.isOn()?.let { return it }
-            if (attempt < 2) Thread.sleep(500)
-        }
-        return null
-    }
 
     /** Draws the tile for [on], on the main thread, which is the only one allowed to. */
     private suspend fun show(on: Boolean?) {
@@ -125,11 +121,12 @@ abstract class LabTileService(private val switch: LabSwitch) : TileService() {
         }
     }
 
-    /** Opens the manager, collapsing the shade the way a tile click is allowed to. */
-    private fun openApp() {
-        val intent = Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    private fun openApp() = open(
+        Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
 
+    /** Opens [intent], collapsing the shade the way a tile click is allowed to. */
+    private fun open(intent: Intent) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startActivityAndCollapse(
                 PendingIntent.getActivity(

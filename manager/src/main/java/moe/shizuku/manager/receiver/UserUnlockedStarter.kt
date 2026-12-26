@@ -14,6 +14,7 @@ import moe.shizuku.manager.service.HidingWatchService
 import moe.shizuku.manager.service.LockedBootStartService
 import moe.shizuku.manager.service.RingerLockService
 import moe.shizuku.manager.service.UltraBatterySaverService
+import moe.shizuku.manager.zuku.ZukuTriggers
 import moe.shizuku.manager.service.WatchdogService
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.BootTimeline
@@ -113,6 +114,7 @@ object UserUnlockedStarter {
         // the first lock to know the mode that lock should keep.
         RingerLockService.startIfEnabled(context, "user unlocked")
         UltraBatterySaverService.startIfEnabled(context, "user unlocked")
+        ZukuTriggers.start(context)
     }
 
     private val watchScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)

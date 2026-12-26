@@ -21,6 +21,7 @@ import moe.shizuku.manager.utils.BootTimeline
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.start.ComputerStart
 import moe.shizuku.manager.worker.UpdateCheckWorker
+import moe.shizuku.manager.zuku.ZukuTriggers
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.core.util.BuildUtils.atLeast30
 import rikka.shizuku.Shizuku
@@ -114,6 +115,8 @@ class ShizukuApplication : Application() {
         // unlock and boot paths that bring the hiding watch back bring it back too.
         RingerLockService.startIfEnabled(context, "process start")
         UltraBatterySaverService.startIfEnabled(context, "process start")
+        // The times and the scripts that modules wait for. Alarms are lost with an update.
+        ZukuTriggers.start(context)
 
         // This widget reads Binder availability even when the manager UI was never opened.
         val refreshAutostartWidget = {

@@ -222,7 +222,13 @@ fun PowerScreen(bottomPadding: Dp, onBack: () -> Unit) {
         AppAlertDialog(
             onDismissRequest = { confirming = null },
             title = { Text(stringResource(R.string.power_confirm_title)) },
-            text = { Text(stringResource(message)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(message))
+                    // The soft reboot's own message already says it.
+                    if (running && !action.rootOnly) Text(stringResource(R.string.confirm_stop_message))
+                }
+            },
             confirmButton = {
                 TextButton(
                     onClick = {

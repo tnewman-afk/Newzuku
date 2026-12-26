@@ -120,6 +120,8 @@ import moe.shizuku.manager.ui.component.isPersonalProfile
 import moe.shizuku.manager.ui.component.packageLine
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.ShizukuStateMachine
+import moe.shizuku.manager.start.StopGuard
+import moe.shizuku.manager.ui.component.StopConfirmation
 
 /**
  * One switch per app, over one state, with the filters that make such a list usable: everything,
@@ -540,6 +542,11 @@ fun LabsToggleScreen(
         )
     }
 
+    // Hiding USB or wireless debugging really turns it off while a listed app is open, and that can
+    // take Shizuku with it. Null for every list that is not one of those two.
+    fun hidingWarning(starts: Boolean): Int? =
+        feature.signal?.takeIf { starts }?.let { StopGuard.hidingWarning(it) }
+
     // One place for what turning the mode on or off does, because the switch that does it sits in
     // the header: the setting, what the list applies, the screen's own state and telling the watch
     // to look again are four things that must not drift apart.
@@ -702,7 +709,10 @@ fun LabsToggleScreen(
                             )
                         )
                     },
-                    onClick = { beginBulk(true) },
+                    onClick = {
+                        bulkMenu = false
+                        StopConfirmation.ask(hidingWarning(blocked.isEmpty())) { beginBulk(true) }
+                    },
                     enabled = canBulk
                 )
                 if (pinned.isNotEmpty()) {
@@ -768,7 +778,11 @@ fun LabsToggleScreen(
                 ExpressiveSwitch(
                     checked = if (autostart) supported && !applyingRestrictions else gateOn,
                     enabled = !autostart || canChangeAutostart,
-                    onCheckedChange = { checked -> setGate(checked) },
+                    onCheckedChange = { checked ->
+                        StopConfirmation.ask(hidingWarning(checked && blocked.isNotEmpty())) {
+                            setGate(checked)
+                        }
+                    },
                     // Inset the way the title is, rather than hard against the edge: the bar has no
                     // padding of its own, so a switch put in it lands on the glass.
                     modifier = Modifier.padding(start = 4.dp)
@@ -1168,8 +1182,14 @@ fun LabsToggleScreen(
                                             !carriesSession && slot !in uidWide &&
                                             (if (autostart) canEditAutostartApps else gateOn),
                                         onCheckedChange = { checked ->
-                                            if (!autostart) blocked = if (checked) blocked + slot else blocked - slot
-                                            toggle(slot, if (autostart) !checked else checked)
+                                            // Asked for the first app only: what the mode costs
+                                            // is the same for the ones added after it.
+                                            StopConfirmation.ask(
+                                                hidingWarning(checked && blocked.isEmpty())
+                                            ) {
+                                                if (!autostart) blocked = if (checked) blocked + slot else blocked - slot
+                                                toggle(slot, if (autostart) !checked else checked)
+                                            }
                                         }
                                     )
                                 }

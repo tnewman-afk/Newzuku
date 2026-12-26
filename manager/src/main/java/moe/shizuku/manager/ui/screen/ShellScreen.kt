@@ -140,6 +140,8 @@ import moe.shizuku.manager.shell.ShellSession
 import moe.shizuku.manager.utils.EnvironmentUtils
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UserHandleCompat
+import moe.shizuku.manager.start.StopGuard
+import moe.shizuku.manager.ui.component.StopConfirmation
 import rikka.shizuku.Shizuku
 
 /** How much scrollback to keep. A command like `logcat` would otherwise grow without end. */
@@ -352,7 +354,7 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
      * Runs one line of input, or handles the two commands that are this side's business:
      * `cd`, which the shell resolves for us, and `export`, which has nothing to live in.
      */
-    fun submit(raw: String) {
+    fun submit(raw: String, confirmed: Boolean = false) {
         // `adb shell ls` is what a computer types, and it arrives here out of habit. The
         // prefix is dropped and said out loud, because a command that ran somewhere other
         // than where it looks like it ran is worth one line of honesty.
@@ -369,6 +371,15 @@ fun ShellScreen(bottomPadding: Dp = 0.dp, onBack: (() -> Unit)? = null) {
         }
 
         if (command.isEmpty() || running) return
+
+        // Before the input is cleared, so a no leaves the command where it was.
+        if (!confirmed) {
+            val warning = StopGuard.commandWarning(command, context.packageName)
+            if (warning != null) {
+                StopConfirmation.ask(warning) { submit(raw, confirmed = true) }
+                return
+            }
+        }
 
         field = TextFieldValue("")
         // `clear` is this screen's own command, and it runs before the echo so the echo goes

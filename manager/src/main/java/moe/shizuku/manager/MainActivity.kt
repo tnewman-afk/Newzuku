@@ -24,6 +24,7 @@ import moe.shizuku.manager.ui.theme.ShizukuTheme
 import moe.shizuku.manager.utils.AppLocale
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.zuku.ZukuNavigation
 
 class MainActivity : FragmentActivity() {
 
@@ -153,6 +154,8 @@ class MainActivity : FragmentActivity() {
         if (intent.action == Intent.ACTION_APPLICATION_PREFERENCES) {
             openSettings = true
         }
+
+        ZukuNavigation.read(intent)
 
         if (intent.getBooleanExtra(AppConstants.EXTRA_OPEN_SHELL, false)) {
             openShell = true

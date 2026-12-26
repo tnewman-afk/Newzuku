@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Cloud
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Sort
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteForever
 import androidx.compose.material.icons.outlined.Download
@@ -80,6 +81,8 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -113,10 +116,12 @@ import moe.shizuku.manager.module.ModuleInstallException
 import moe.shizuku.manager.module.ModuleInstallProblem
 import moe.shizuku.manager.module.ModuleSettings
 import moe.shizuku.manager.module.ModuleUpdate
+import moe.shizuku.manager.ui.component.ExpressiveCard
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.cardOutline
 import moe.shizuku.manager.ui.theme.LocalWatch
+import moe.shizuku.manager.zuku.ZukuNavigation
 
 /**
  * The modules this app has installed.
@@ -159,6 +164,9 @@ fun ModulesScreen(
     var webUiFor by remember { mutableStateOf<AdbModule?>(null) }
     var actionFor by remember { mutableStateOf<AdbModule?>(null) }
     var catalogOpen by remember { mutableStateOf(false) }
+    var zukuOpen by rememberSaveable { mutableStateOf(false) }
+    val zukuTarget by ZukuNavigation.target.collectAsState()
+    LaunchedEffect(zukuTarget) { if (zukuTarget != null) zukuOpen = true }
     var installDialog by remember { mutableStateOf(false) }
     var tuneDialog by remember { mutableStateOf(false) }
 
@@ -241,7 +249,7 @@ fun ModulesScreen(
     // A module's page, its action console and the catalog each take the whole tab. While one of
     // them is up a horizontal swipe belongs to it, not to the app's tabs, so the tab pager is told
     // to stop dragging - and told again when the screen is closed.
-    val fullscreen = webUiFor != null || actionFor != null || catalogOpen
+    val fullscreen = webUiFor != null || actionFor != null || catalogOpen || zukuOpen
     LaunchedEffect(fullscreen) { onFullscreenChange(fullscreen) }
     DisposableEffect(Unit) { onDispose { onFullscreenChange(false) } }
 
@@ -253,7 +261,8 @@ fun ModulesScreen(
         when {
             webUiFor != null -> webUiFor = null
             actionFor != null -> actionFor = null
-            else -> catalogOpen = false
+            catalogOpen -> catalogOpen = false
+            else -> zukuOpen = false
         }
     }
 
@@ -289,6 +298,11 @@ fun ModulesScreen(
                 reload()
             }
         )
+        return
+    }
+
+    if (zukuOpen) {
+        ZukuModulesScreen(active = active, bottomPadding = bottomPadding, onBack = { zukuOpen = false })
         return
     }
 
@@ -479,6 +493,17 @@ fun ModulesScreen(
                 ),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (query.isBlank()) {
+                    item {
+                        ExpressiveCard(
+                            icon = Icons.Outlined.AutoAwesome,
+                            title = stringResource(R.string.zuku_title),
+                            body = stringResource(R.string.zuku_entry_body),
+                            onClick = { zukuOpen = true }
+                        )
+                    }
+                }
+
                 if (shown.isEmpty()) {
                     item {
                         Text(

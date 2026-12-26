@@ -140,6 +140,8 @@ import moe.shizuku.manager.utils.SettingsHelper
 import moe.shizuku.manager.utils.ShizukuStateMachine
 import moe.shizuku.manager.utils.UpdateHelper
 import moe.shizuku.manager.worker.UpdateCheckWorker
+import moe.shizuku.manager.start.StopGuard
+import moe.shizuku.manager.ui.component.StopConfirmation
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -671,13 +673,15 @@ fun SettingsScreen(
                                 },
                                 switchState = autoDisableUsbAfterStart,
                                 onSwitchChange =
-                                    {
-                                        ShizukuSettings.getPreferences().edit()
-                                            .putBoolean(
-                                                ShizukuSettings.Keys.KEY_AUTO_DISABLE_USB_DEBUGGING_AFTER_START,
-                                                it
-                                            ).apply()
-                                        autoDisableUsbAfterStart = it
+                                    { checked ->
+                                        StopConfirmation.ask(if (checked) StopGuard.afterStartWarning() else null) {
+                                            ShizukuSettings.getPreferences().edit()
+                                                .putBoolean(
+                                                    ShizukuSettings.Keys.KEY_AUTO_DISABLE_USB_DEBUGGING_AFTER_START,
+                                                    checked
+                                                ).apply()
+                                            autoDisableUsbAfterStart = checked
+                                        }
                                     }
                             )
                         }
@@ -726,13 +730,15 @@ fun SettingsScreen(
                                     },
                                     switchState = autoDisableWirelessAfterStart,
                                     onSwitchChange =
-                                        {
-                                            ShizukuSettings.getPreferences().edit()
-                                                .putBoolean(
-                                                    ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING_AFTER_START,
-                                                    it
-                                                ).apply()
-                                            autoDisableWirelessAfterStart = it
+                                        { checked ->
+                                            StopConfirmation.ask(if (checked) StopGuard.afterStartWarning() else null) {
+                                                ShizukuSettings.getPreferences().edit()
+                                                    .putBoolean(
+                                                        ShizukuSettings.Keys.KEY_AUTO_DISABLE_WIRELESS_DEBUGGING_AFTER_START,
+                                                        checked
+                                                    ).apply()
+                                                autoDisableWirelessAfterStart = checked
+                                            }
                                         }
                                 )
                             }

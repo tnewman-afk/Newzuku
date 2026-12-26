@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Like lab_widget_info, and which module it is for is chosen when it is placed. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="moe.shizuku.manager.zuku.ZukuWidgetConfigActivity"
+    android:description="@string/zuku_widget_description"
+    android:initialLayout="@layout/widget_lab_switch"
+    android:minWidth="110dp"
+    android:minHeight="46dp"
+    android:minResizeWidth="40dp"
+    android:minResizeHeight="40dp"
+    android:previewLayout="@layout/widget_lab_switch"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

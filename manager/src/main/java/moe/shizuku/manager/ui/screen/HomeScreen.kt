@@ -126,6 +126,7 @@ import moe.shizuku.manager.start.needsLocalNetworkPermissionFor
 import moe.shizuku.manager.start.openAppSettings
 import moe.shizuku.manager.start.openAdbPortAndStart
 import moe.shizuku.manager.start.stopShizuku
+import moe.shizuku.manager.start.StopGuard
 import moe.shizuku.manager.start.StartMethodGuard
 import moe.shizuku.manager.start.startMethodLabelRes
 import moe.shizuku.manager.starter.Starter
@@ -134,6 +135,7 @@ import moe.shizuku.manager.ui.component.ExpressiveCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.ui.component.StopConfirmation
 import moe.shizuku.manager.ui.component.UpdateNotesDialog
 import moe.shizuku.manager.ui.component.stripHtmlTags
 import moe.shizuku.manager.utils.EnvironmentUtils
@@ -157,7 +159,6 @@ fun HomeScreen(bottomPadding: Dp) {
     var running by remember { mutableStateOf(ShizukuStateMachine.isRunning()) }
     var uid by remember { mutableStateOf(if (running) runCatching { Shizuku.getUid() }.getOrDefault(-1) else -1) }
     var usbStopsServer by remember { mutableStateOf(false) }
-    var confirmStop by remember { mutableStateOf(false) }
     var batteryIgnored by remember {
         mutableStateOf(SettingsHelper.isIgnoringBatteryOptimizations(context))
     }
@@ -254,19 +255,28 @@ fun HomeScreen(bottomPadding: Dp) {
      * reported bug.
      */
     fun toggleSwitch(switch: LabSwitch, shown: Boolean, show: (Boolean) -> Unit) {
-        scope.launch {
-            val now = withContext(Dispatchers.IO) {
-                val current = switch.isOn() ?: shown
-                switch.apply(context, !current)
-                switch.isOn()
+        fun move(on: Boolean) {
+            scope.launch {
+                val now = withContext(Dispatchers.IO) {
+                    switch.apply(context, on)
+                    switch.isOn()
+                }
+                // A read that still has no answer after the write must not turn the button off:
+                // the last state it had is the only honest one left.
+                show(now ?: shown)
+                switch.announce(context, now)
+                // A debugging switch is what brings adbd up, and with TCP mode on that is what
+                // puts the classic port behind the setting. The Pair button depends on it.
+                refreshClassicPort()
             }
-            // A read that still has no answer after the write must not turn the button off:
-            // the last state it had is the only honest one left.
-            show(now ?: shown)
-            switch.announce(context, now)
-            // A debugging switch is what brings adbd up, and with TCP mode on that is what
-            // puts the classic port behind the setting. The Pair button depends on it.
-            refreshClassicPort()
+        }
+
+        scope.launch {
+            val (on, warning) = withContext(Dispatchers.IO) {
+                val on = !(switch.isOn() ?: shown)
+                on to StopGuard.switchWarning(switch, on)
+            }
+            StopConfirmation.ask(warning) { move(on) }
         }
     }
 
@@ -821,16 +831,12 @@ fun HomeScreen(bottomPadding: Dp) {
                             ShizukuReceiverStarter.start(context, userInitiated = true, reason = "home-start")
                         }
                     },
-                    // One tap, no confirmation: stopping is a normal action and the
-                    // dialog only slowed it down. The shared stop also cancels a start that
+                    // Asked first while the service is up, because getting it back can take a
+                    // computer. Calling off a start that has not finished is not asked about:
+                    // there is nothing running to lose. The shared stop also cancels a start that
                     // is still queued, which a bare Shizuku.exit() cannot reach.
-                    // Except where the way back is a computer, which is worth one question.
                     onStop = {
-                        if (ShizukuSettings.getStartMethod() == ShizukuSettings.StartMethod.COMPUTER) {
-                            confirmStop = true
-                        } else {
-                            stopShizuku(context)
-                        }
+                        StopConfirmation.ask(StopGuard.stopWarning()) { stopShizuku(context) }
                     },
                     // A bounce: forceStart replaces the running server instead of
                     // being ignored as "already running".
@@ -1094,25 +1100,6 @@ fun HomeScreen(bottomPadding: Dp) {
                 modifier = Modifier.align(Alignment.BottomEnd)
             )
         }
-    }
-
-    if (confirmStop) {
-        AppAlertDialog(
-            onDismissRequest = { confirmStop = false },
-            title = { Text(stringResource(R.string.home_computer_stop_title)) },
-            text = { Text(stringResource(R.string.home_computer_stop_body)) },
-            confirmButton = {
-                PillButton(onClick = {
-                    confirmStop = false
-                    stopShizuku(context)
-                }) { Text(stringResource(R.string.home_computer_stop_action)) }
-            },
-            dismissButton = {
-                PillButtonQuiet(onClick = { confirmStop = false }) {
-                    Text(stringResource(android.R.string.cancel))
-                }
-            }
-        )
     }
 
     if (showAdbCommand) {

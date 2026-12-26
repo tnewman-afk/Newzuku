@@ -13,6 +13,7 @@ import moe.shizuku.manager.start.reapplyAdbWithoutDeveloperOptionsIfEnabled
 import moe.shizuku.manager.utils.BootTimeline
 import moe.shizuku.manager.utils.Diag
 import moe.shizuku.manager.utils.EnvironmentUtils
+import moe.shizuku.manager.zuku.ZukuTriggers
 
 class BootCompleteReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -87,6 +88,7 @@ class BootCompleteReceiver : BroadcastReceiver() {
         HidingWatchService.startIfArmed(context, "boot completed")
         RingerLockService.startIfEnabled(context, "boot completed")
         UltraBatterySaverService.startIfEnabled(context, "boot completed")
+        ZukuTriggers.start(context)
         // Alarms do not survive a reboot, so the watchdog's backstop has to be armed again here
         // or the first process death after a restart is the one nothing comes back from. The
         // call checks the setting itself, so it is safe to make either way.

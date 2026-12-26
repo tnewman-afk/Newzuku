@@ -56,6 +56,8 @@ import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.ScrollToTopButton
 import moe.shizuku.manager.ui.component.SegmentedCard
+import moe.shizuku.manager.start.StopGuard
+import moe.shizuku.manager.ui.component.StopConfirmation
 
 /**
  * One mode, and the three things worth knowing about it from here.
@@ -257,7 +259,15 @@ fun HidingScreen(
                         trailingContent = {
                             ExpressiveSwitch(
                                 checked = row.enabled,
-                                onCheckedChange = { setEnabled(row.signal, it) }
+                                onCheckedChange = { checked ->
+                                    // An empty list hides nothing, so there is nothing to warn of.
+                                    val warning = if (checked && row.listed > 0) {
+                                        StopGuard.hidingWarning(row.signal)
+                                    } else {
+                                        null
+                                    }
+                                    StopConfirmation.ask(warning) { setEnabled(row.signal, checked) }
+                                }
                             )
                         }
                     )

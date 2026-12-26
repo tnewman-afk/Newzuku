@@ -880,7 +880,17 @@ fun AppDetailScreen(
         AppAlertDialog(
             onDismissRequest = { confirm = null },
             title = { Text(stringResource(pending.title)) },
-            text = { Text(stringResource(pending.message, pending.name)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(pending.message, pending.name))
+                    // The server ends itself when the app it belongs to is gone.
+                    if (packageName == context.packageName &&
+                        pending.done == R.string.app_action_uninstall
+                    ) {
+                        Text(stringResource(R.string.confirm_stop_message))
+                    }
+                }
+            },
             confirmButton = {
                 PillButton(onClick = {
                     confirm = null

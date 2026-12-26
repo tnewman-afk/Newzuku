@@ -215,6 +215,111 @@
             android:permission="android.permission.DUMP"
             android:taskAffinity=""
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- Zuku Modules: running one from a widget or a tile, choosing one for a widget, and the
+             question an AI has to wait for. -->
+        <activity
+            android:name=".zuku.ZukuRunActivity"
+            android:theme="@style/Theme.App.DialogHost"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <activity
+            android:name=".zuku.ZukuAskActivity"
+            android:theme="@style/Theme.App.DialogHost"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:exported="false" />
+        <!-- Opened by the launcher when it places the widget, so it cannot be closed to others. All
+             it does is point one of this app's own widgets at one of its own modules. -->
+        <activity
+            android:name=".zuku.ZukuWidgetConfigActivity"
+            android:theme="@style/Theme.App.DialogHost"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
+        <receiver
+            android:name=".zuku.ZukuWidgetProvider"
+            android:exported="false"
+            android:label="@string/zuku_title">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/zuku_widget_info" />
+        </receiver>
+
+        <!-- Alarms are set again when the clock or the time zone is changed. -->
+        <receiver
+            android:name=".zuku.ZukuAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".zuku.ZukuWatchService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Runs the scripts that the user's own modules wait on, so that a module can start when something happens. It runs only while the user has a module that needs it." />
+        </service>
+        <service
+            android:name=".zuku.ZukuLinkService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the connection of the AI the user started or allowed, and shows that it is connected with a button to stop it." />
+        </service>
+
+        <service
+            android:name=".zuku.ZukuTile1Service"
+            android:exported="true"
+            android:label="@string/zuku_tile_1"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile2Service"
+            android:exported="true"
+            android:label="@string/zuku_tile_2"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile3Service"
+            android:exported="true"
+            android:label="@string/zuku_tile_3"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Asks before a tile or a widget stops Shizuku; neither can show a dialog itself. -->
+        <activity
+            android:name=".manage.SwitchConfirmActivity"
+            android:theme="@style/Theme.App.DialogHost"
+            android:taskAffinity=""
+            android:excludeFromRecents="true"
+            android:exported="false" />
         <activity
             android:name=".settings.BugReportDialogActivity"
             android:theme="@style/Theme.App.DialogHost"

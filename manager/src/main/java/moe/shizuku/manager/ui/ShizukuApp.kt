@@ -122,6 +122,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
+import moe.shizuku.manager.ui.component.StopConfirmationHost
 import moe.shizuku.manager.ui.component.TelevisionFocusOutline
 import moe.shizuku.manager.ui.component.televisionFocusShape
 import moe.shizuku.manager.ui.screen.AccessibilityScreen
@@ -158,6 +159,7 @@ import moe.shizuku.manager.ui.theme.LocalAmoledTheme
 import moe.shizuku.manager.ui.theme.LocalTelevision
 import moe.shizuku.manager.ui.theme.LocalWatch
 import moe.shizuku.manager.ui.theme.ShizukuTheme
+import moe.shizuku.manager.zuku.ZukuNavigation
 import kotlin.math.abs
 
 /**
@@ -291,6 +293,9 @@ fun ShizukuApp(
     onSettingsOpened: () -> Unit = {}
 ) {
     ShizukuTheme {
+        // Above every screen, so whatever would stop Shizuku is asked about wherever it is tapped.
+        StopConfirmationHost()
+
         var alwaysShowNavigationBar by remember {
             mutableStateOf(ShizukuSettings.getAlwaysShowNavigationBar())
         }
@@ -353,6 +358,18 @@ fun ShizukuApp(
                 // pager is: a detail screen takes the tabs out of the composition, and the way
                 // back should land on the tab it left.
                 var tvTab by rememberSaveable { mutableIntStateOf(0) }
+                // A module opened from its widget, a notification or a tile is on the Modules tab,
+                // and the tab takes it from there. Collected and not a key of the effect: the tab
+                // clears it at once, and that must not end the way there half done.
+                LaunchedEffect(Unit) {
+                    ZukuNavigation.target.collect {
+                        if (it == null) return@collect
+                        val modules = tabs.indexOfFirst { tab -> tab.label == R.string.tab_modules }
+                        detail = null
+                        tvTab = modules
+                        pagerState.scrollToPage(modules)
+                    }
+                }
                 // Whether a detail screen has been open, so the TV's tabs coming back after it
                 // put the focus on the page it was opened from rather than on the rail.
                 var tvDetailWasOpen by remember { mutableStateOf(false) }

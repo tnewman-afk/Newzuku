@@ -872,6 +872,21 @@ object Hiding {
         )
 
     /**
+     * Whether hiding this signal is allowed, and can stop an ADB server when it happens.
+     *
+     * [carriesSession] refuses the hiding that nothing could undo, and a refused one stops nothing.
+     * Everything else that hides a debugging toggle can. Which toggle holds the server up is not
+     * asked of the recorded start: a start from a computer records nothing and leaves whatever was
+     * recorded before it, so with the default method a server that lives on USB debugging looks
+     * like a wireless one, and hiding USB debugging took it down unannounced.
+     */
+    fun cutsSession(signal: Signal): Boolean = cutsSession(signal, refused = carriesSession(signal))
+
+    /** The rule behind [cutsSession], split out so it can be decided without a device. */
+    internal fun cutsSession(signal: Signal, refused: Boolean): Boolean =
+        !refused && (signal == Signal.USB_DEBUGGING || signal == Signal.WIRELESS_DEBUGGING)
+
+    /**
      * The transport rule behind [carriesSession], split out so it can be decided without a device.
      *
      * [method] is how the running server was started and [transport] is the transport its start

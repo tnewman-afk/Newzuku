@@ -14,6 +14,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
 import moe.shizuku.manager.manage.LabSwitch
+import moe.shizuku.manager.manage.SwitchConfirmActivity
 import moe.shizuku.manager.manage.SwitchIcon
 
 /**
@@ -70,18 +71,23 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
 
     /** Switches the feature, then draws whatever it ended up as. */
     private fun toggle(context: Context) {
+        // A switch that can stop Shizuku is never moved from here, where nothing can be asked. Its
+        // click goes to the activity that can, and a widget still holding the old click is redrawn
+        // with that one.
+        if (switch.canStopShizuku) return draw(context, widgetIds(context))
+
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
                 // A state that cannot be read is taken as off, so the click still turns a redacted
                 // debug setting on while the server is stopped: a click that did nothing at all
                 // was the same bug the home screen's buttons had.
-                val changed = switch.toggle(context, readState())
+                val changed = switch.toggle(context, switch.readState())
                 if (switch == LabSwitch.AUTOSTART) LabSwitch.notifyChanged(context, switch)
 
                 // A read that still has no answer after the write keeps the card saying that it
                 // does not know, rather than naming a state the feature never reported.
-                val state = if (changed != null) readState() else null
+                val state = if (changed != null) switch.readState() else null
                 drawNow(context, widgetIds(context), state)
                 switch.announce(context, state)
             } finally {
@@ -97,27 +103,11 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
         val pending = goAsync()
         CoroutineScope(Dispatchers.IO).launch {
             try {
-                drawNow(context, ids, readState())
+                drawNow(context, ids, switch.readState())
             } finally {
                 pending.finish()
             }
         }
-    }
-
-    /**
-     * The state, waited for a moment when it cannot be read yet.
-     *
-     * A process that has just been started - after an update, or after the launcher reclaimed it -
-     * has no binder in it for the first moment, and the server hands one over as soon as it sees
-     * the process. Saying Unavailable during that window would be true for a second and wrong for
-     * the rest of the day.
-     */
-    private fun readState(): Boolean? {
-        repeat(3) { attempt ->
-            switch.isOn()?.let { return it }
-            if (attempt < 2) Thread.sleep(500)
-        }
-        return null
     }
 
     private fun drawNow(context: Context, ids: IntArray, on: Boolean?) {
@@ -183,6 +173,17 @@ abstract class LabWidgetProvider(private val switch: LabSwitch) : AppWidgetProvi
     }
 
     private fun toggleIntent(context: Context): PendingIntent {
+        // Straight to the activity rather than through this receiver: the launcher's tap may open
+        // one, and a receiver that then tries to is what the platform blocks from the background.
+        if (switch.canStopShizuku) {
+            return PendingIntent.getActivity(
+                context,
+                0,
+                SwitchConfirmActivity.intent(context, switch),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        }
+
         val intent = Intent(context, this::class.java).setAction(ACTION_TOGGLE)
         return PendingIntent.getBroadcast(
             context,

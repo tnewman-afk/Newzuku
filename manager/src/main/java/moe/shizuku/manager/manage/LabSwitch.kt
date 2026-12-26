@@ -117,6 +117,18 @@ enum class LabSwitch(
     @Volatile
     private var redactedWrite: Boolean? = null
 
+    /**
+     * Whether moving this switch, one way or the other, can end a running service. Whether it would
+     * right now is [moe.shizuku.manager.start.StopGuard]'s question, and everything that moves a
+     * switch for a person asks it first.
+     */
+    val canStopShizuku: Boolean
+        get() = when (this) {
+            SERVICE, DEVELOPER_OPTIONS, USB_DEBUGGING, WIRELESS_DEBUGGING,
+            HIDING, HIDE_USB_DEBUGGING, HIDE_WIRELESS_DEBUGGING -> true
+            else -> false
+        }
+
     /** The one hiding setting this switch is, or null for every other kind of switch. */
     private val signal: Signal?
         get() = when (this) {
@@ -166,6 +178,22 @@ enum class LabSwitch(
         )
 
         else -> signal?.let { Hiding.isSignalEnabled(it) } ?: settingKey?.let { readGlobal(it) }
+    }
+
+    /**
+     * The state, waited for a moment when it cannot be read yet.
+     *
+     * A process that has just been started - after an update, or after the system reclaimed it -
+     * has no binder in it for the first moment, and the server hands one over as soon as it sees
+     * the process. Saying Unavailable during that window would be true for a second and wrong for
+     * the rest of the day.
+     */
+    fun readState(): Boolean? {
+        repeat(3) { attempt ->
+            isOn()?.let { return it }
+            if (attempt < 2) Thread.sleep(500)
+        }
+        return null
     }
 
     /**
