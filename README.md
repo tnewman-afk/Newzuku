@@ -10,7 +10,7 @@
 ![Compatibility 118 of 121](https://img.shields.io/badge/compatibility-118%20of%20121-35E3D0?style=flat-square&labelColor=0D1538)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-B7A6FF?style=flat-square&labelColor=0D1538)](LICENSE)
 
-**[Download](../../releases/latest)** · **[Install](#installing)** · **[Start from a computer](#starting-it-from-a-computer-adb)** · **[What is fixed](#what-is-fixed)** · **[Test results](#compatibility)** · **[Build](#building)**
+**[Download](../../releases/latest)** · **[Install](#installing)** · **[Start on the phone](#starting-it-on-the-phone-recommended)** · **[Start from a computer](#starting-it-from-a-computer-adb)** · **[What is fixed](#what-is-fixed)** · **[Test results](#compatibility)** · **[Build](#building)**
 
 </div>
 
@@ -50,9 +50,25 @@ package name, so there can only be one, and Android will not install it over a c
 somebody else:
 
 1. Uninstall Shizuku, or whichever fork you have.
-2. Install the APK from the [latest release](../../releases/latest) and start it as usual: wireless debugging, a computer, or root.
+2. Install the APK from the [latest release](../../releases/latest) and [start it on the phone](#starting-it-on-the-phone-recommended). A computer or root works as well.
 
 Apps you had already allowed stay allowed. The list is kept outside the app and survives the switch.
+
+## Starting it on the phone (recommended)
+
+No root and no computer, on Android 11 and later. It needs Wi-Fi once after each restart of the phone,
+and any network will do, also one without internet.
+
+1. Connect to Wi-Fi, open Newzuku and tap **Pair**. It leads you through Wireless debugging. This is
+   only needed the first time.
+2. Tap **Start**. When Android asks about this network, choose **Always allow**.
+
+You can then leave that Wi-Fi, join another or switch it off. Android ends wireless debugging when the
+network changes and used to take Shizuku with it. Newzuku turns on USB debugging as well when it starts,
+which keeps the service up without a cable, and can start it again without a network until the phone
+restarts. This is **Keep running when Wi-Fi changes** in Settings, under Wireless debugging.
+
+Turn on **Start on boot** and it starts by itself after a restart, as soon as there is Wi-Fi.
 
 ## Starting it from a computer (ADB)
 
@@ -71,23 +87,8 @@ Once, with no root, no Wi-Fi and no wireless debugging. It then runs until the p
 Leave USB debugging on: the service belongs to ADB and ends with it. The command stays the same after
 updates. Restarting the service from the app, and updating the app, do not need the computer again.
 
-## Starting it without a computer
-
-No root and no computer, on Android 11 and later. It needs Wi-Fi once after each restart of the phone,
-and any network will do, also one without internet.
-
-1. Connect to Wi-Fi, open Newzuku and tap **Pair**. It leads you through Wireless debugging. This is
-   only needed the first time.
-2. Tap **Start**. When Android asks about this network, choose **Always allow**.
-
-You can then leave that Wi-Fi, join another or switch it off. Android ends wireless debugging when the
-network changes and used to take Shizuku with it. Newzuku turns on USB debugging as well when it starts,
-which keeps the service up without a cable, and can start it again without a network until the phone
-restarts. This is **Keep running when Wi-Fi changes** in Settings, under Wireless debugging.
-
-Turn on **Start on boot** and it starts by itself after a restart, as soon as there is Wi-Fi.
-
 Root works as it did.
+
 ## What is fixed
 
 Each of these is in the original Shizuku 13.6 and in Shizuku-Next 14.0.47, except where it says

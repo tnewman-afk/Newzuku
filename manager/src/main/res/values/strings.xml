@@ -975,6 +975,11 @@
     <string name="setup_action_skip">Skip</string>
     <string name="setup_action_continue">Continue</string>
     <string name="setup_action_done">Done</string>
+    <string name="setup_action_pair">Pair this phone</string>
+    <string name="home_no_computer_title">Start without a computer</string>
+    <string name="home_no_computer_body">Pair Newzuku with this phone once, and it starts with one tap from then on. It keeps running when your Wi-Fi changes. After the phone restarts, it needs Wi-Fi once.</string>
+    <string name="home_no_computer_action">Set it up</string>
+    <string name="home_no_computer_done">Done. The next start needs no computer.</string>
     <string name="setup_welcome_title">Welcome to Newzuku</string>
     <string name="setup_welcome_body">Newzuku starts and manages the Shizuku service, which lets apps use permissions that normally need adb or root. Everything here can be changed later in Settings.</string>
     <string name="setup_start_title">How should Shizuku start?</string>
@@ -983,8 +988,9 @@
     <string name="setup_root_body">One tap, no cable and no pairing. Needs a root manager that grants Shizuku access.</string>
     <string name="setup_computer_title">Computer (ADB)</string>
     <string name="setup_computer_body">No root and no wireless debugging. Connect to a computer once and run one command; after that it runs until the phone restarts.</string>
-    <string name="setup_wireless_title">Wireless debugging</string>
-    <string name="setup_wireless_body">Works without root. Needs Developer options and a one-time pairing; after that it starts from the app.</string>
+    <string name="setup_recommended">Recommended</string>
+    <string name="setup_wireless_title">On this phone</string>
+    <string name="setup_wireless_body">No computer and no root. Pair it once, then it starts with one tap and keeps running when your Wi-Fi changes. After the phone restarts, it needs Wi-Fi once to start.</string>
     <string name="setup_usb_title">USB debugging</string>
     <string name="setup_usb_body">Works without root. Needs the classic ADB port; if it is not open, connect to a computer once to start Shizuku.</string>
     <string name="setup_permissions_title">Optional permissions</string>

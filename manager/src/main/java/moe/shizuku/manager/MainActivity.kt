@@ -18,6 +18,7 @@ import moe.shizuku.manager.home.showAccessibilityDialog
 import moe.shizuku.manager.receiver.ManualStartReceiver
 import moe.shizuku.manager.receiver.ManualStopReceiver
 import moe.shizuku.manager.receiver.authenticateIntent
+import moe.shizuku.manager.start.PairRequest
 import moe.shizuku.manager.ui.ShizukuApp
 import moe.shizuku.manager.ui.screen.SetupScreen
 import moe.shizuku.manager.ui.theme.ShizukuTheme
@@ -98,11 +99,12 @@ class MainActivity : FragmentActivity() {
             if (setup) {
                 ShizukuTheme {
                     SetupScreen(
-                        onFinish = {
+                        onFinish = { pair ->
                             // Skipping writes the same thing as finishing: the setup is not
                             // asked again, and whatever was left undone is still on the home
                             // screen, where it was before.
                             ShizukuSettings.setSetupDone()
+                            if (pair) PairRequest.ask()
                             setup = false
                         }
                     )

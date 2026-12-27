@@ -40,6 +40,9 @@ public class ShizukuSettings {
 
         /** Whether a wireless start also makes sure that Shizuku outlives the Wi-Fi it was started on. */
         public static final String KEY_KEEP_ACROSS_NETWORKS = "keep_across_networks";
+
+        /** Whether the offer to start without a computer was turned down. */
+        public static final String KEY_NO_COMPUTER_OFFER_DISMISSED = "no_computer_offer_dismissed";
         public static final String KEY_AUTO_DISABLE_USB_DEBUGGING = "auto_disable_usb_debugging";
         public static final String KEY_AUTO_DISABLE_USB_DEBUGGING_AFTER_START = "auto_disable_usb_debugging_after_start";
         public static final String KEY_AUTO_DISABLE_WIRELESS_DEBUGGING = "auto_disable_wireless_debugging";
@@ -769,6 +772,14 @@ public class ShizukuSettings {
             WatchdogAlarmReceiver.cancel(context);
         }
         return;
+    }
+
+    public static boolean isNoComputerOfferDismissed() {
+        return getPreferences().getBoolean(Keys.KEY_NO_COMPUTER_OFFER_DISMISSED, false);
+    }
+
+    public static void dismissNoComputerOffer() {
+        getPreferences().edit().putBoolean(Keys.KEY_NO_COMPUTER_OFFER_DISMISSED, true).apply();
     }
 
     public static boolean getKeepAcrossNetworks() {

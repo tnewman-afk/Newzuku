@@ -71,6 +71,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
@@ -101,6 +102,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.Helps
 import moe.shizuku.manager.Manifest
+import moe.shizuku.manager.start.PairRequest
 import moe.shizuku.manager.start.UsbScreenLock
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuSettings
@@ -335,6 +337,28 @@ fun HomeScreen(bottomPadding: Dp) {
         startWithRequiredPermissions(ShizukuSettings.StartMethod.WIRELESS) {
             runCatching { context.showAccessibilityDialog() }
                 .onFailure { Diag.warn(TAG, "Could not open the pairing", it) }
+        }
+    }
+
+    // Asked for by the setup, which is over by the time this screen can open the pairing.
+    val pairAsked by PairRequest.pending.collectAsState()
+    LaunchedEffect(pairAsked) {
+        if (pairAsked) {
+            PairRequest.taken()
+            pairWireless()
+        }
+    }
+
+    var noComputerOffer by remember { mutableStateOf(!ShizukuSettings.isNoComputerOfferDismissed()) }
+
+    /** Moves somebody who starts from a computer over to starting on the phone alone. */
+    fun startWithoutComputer() {
+        ShizukuSettings.setStartMethod(ShizukuSettings.StartMethod.WIRELESS)
+        startMethod = ShizukuSettings.StartMethod.WIRELESS
+        if (ShizukuSettings.getAdbPaired()) {
+            Toast.makeText(context, R.string.home_no_computer_done, Toast.LENGTH_LONG).show()
+        } else {
+            pairWireless()
         }
     }
 
@@ -704,6 +728,43 @@ fun HomeScreen(bottomPadding: Dp) {
                                         contentColor = MaterialTheme.colorScheme.onErrorContainer
                                     )
                                 ) { Text(stringResource(R.string.action_dismiss)) }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (noComputerOffer && wirelessSupported && !EnvironmentUtils.isTelevision() &&
+                (startMethod == ShizukuSettings.StartMethod.COMPUTER ||
+                    startMethod == ShizukuSettings.StartMethod.USB)
+            ) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        shape = MaterialTheme.shapes.large
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = stringResource(R.string.home_no_computer_title),
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text(
+                                text = stringResource(R.string.home_no_computer_body),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(onClick = { startWithoutComputer() }) {
+                                    Text(stringResource(R.string.home_no_computer_action))
+                                }
+                                TextButton(onClick = {
+                                    ShizukuSettings.dismissNoComputerOffer()
+                                    noComputerOffer = false
+                                }) { Text(stringResource(R.string.action_dismiss)) }
                             }
                         }
                     }

@@ -92,9 +92,11 @@ import moe.shizuku.manager.utils.SettingsPage
  * permission is asked here with the sentence that says what it is for, which is the whole reason
  * this screen exists. It used to be asked from `MainActivity.onCreate`, before anything had been
  * drawn, and the first thing the app then showed was a battery warning in error colours.
+ *
+ * [onFinish] is told whether to go on to the pairing, which the home screen opens.
  */
 @Composable
-fun SetupScreen(onFinish: () -> Unit) {
+fun SetupScreen(onFinish: (pair: Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -119,6 +121,8 @@ fun SetupScreen(onFinish: () -> Unit) {
         )
     }
     val wireless = method == ShizukuSettings.StartMethod.WIRELESS
+    // The one thing left to do before it can start, so the last button leads there.
+    val pairNext = wireless && !ShizukuSettings.getAdbPaired() && !ShizukuStateMachine.isRunning()
 
     var notifications by remember { mutableStateOf(context.hasPermission(POST_NOTIFICATIONS)) }
     var battery by remember {
@@ -193,7 +197,7 @@ fun SetupScreen(onFinish: () -> Unit) {
                 )
                 // Skip is on every page and means the same thing on all of them: this will not
                 // come back, and the home screen keeps saying what is missing.
-                PillButtonQuiet(onClick = onFinish) {
+                PillButtonQuiet(onClick = { onFinish(false) }) {
                     Text(stringResource(R.string.setup_action_skip))
                 }
             }
@@ -263,7 +267,7 @@ fun SetupScreen(onFinish: () -> Unit) {
                             scope.launch { pager.animateScrollToPage(2) }
                         }
 
-                        2 -> onFinish()
+                        2 -> onFinish(pairNext)
 
                         else -> scope.launch { pager.animateScrollToPage(pager.currentPage + 1) }
                     }
@@ -275,6 +279,8 @@ fun SetupScreen(onFinish: () -> Unit) {
                 Text(
                     text = if (pager.currentPage < PAGES - 1) {
                         stringResource(R.string.setup_action_continue)
+                    } else if (pairNext) {
+                        stringResource(R.string.setup_action_pair)
                     } else {
                         stringResource(R.string.setup_action_done)
                     }
@@ -327,6 +333,25 @@ private fun StartMethodPage(
         SetupTitle(stringResource(R.string.setup_start_title))
         SetupBody(stringResource(R.string.setup_start_body))
 
+        if (wirelessSupported) {
+            ExpressiveCard(
+                icon = Icons.Rounded.Wifi,
+                title = stringResource(R.string.setup_wireless_title),
+                body = stringResource(R.string.setup_wireless_body),
+                tag = stringResource(R.string.setup_recommended),
+                onClick = { onMethod(ShizukuSettings.StartMethod.WIRELESS) },
+                trailing = {
+                    if (method == ShizukuSettings.StartMethod.WIRELESS) {
+                        Icon(
+                            Icons.Rounded.CheckCircle,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            )
+        }
+
         ExpressiveCard(
             icon = Icons.Rounded.Numbers,
             title = stringResource(R.string.setup_root_title),
@@ -359,23 +384,7 @@ private fun StartMethodPage(
             }
         )
 
-        if (wirelessSupported) {
-            ExpressiveCard(
-                icon = Icons.Rounded.Wifi,
-                title = stringResource(R.string.setup_wireless_title),
-                body = stringResource(R.string.setup_wireless_body),
-                onClick = { onMethod(ShizukuSettings.StartMethod.WIRELESS) },
-                trailing = {
-                    if (method == ShizukuSettings.StartMethod.WIRELESS) {
-                        Icon(
-                            Icons.Rounded.CheckCircle,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                }
-            )
-        } else {
+        if (!wirelessSupported) {
             // Android 10 and older have no wireless debugging, so USB is the method that can
             // start without root there.
             ExpressiveCard(

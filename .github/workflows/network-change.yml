@@ -1,0 +1,70 @@
+name: Network change
+
+# Starts Newzuku over wireless debugging on real Android versions, takes the Wi-Fi away and looks
+# whether it is still there. Android decides this and has changed its mind before, so it is asked again
+# whenever the start code changes.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'manager/src/main/java/moe/shizuku/manager/start/**'
+      - 'tools/device-tests/network-change.sh'
+      - '.github/workflows/network-change.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: network-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  phone:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ['android-36', 'android-37.0']
+    env:
+      IMAGE: system-images;${{ matrix.image }};google_apis;x86_64
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: tools
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+      - name: Start the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          sdk=$ANDROID_HOME/cmdline-tools/latest/bin
+          (yes || true) | $sdk/sdkmanager --licenses >/dev/null
+          $sdk/sdkmanager emulator platform-tools "$IMAGE" | tail -n 1
+          echo no | $sdk/avdmanager create avd -n phone -k "$IMAGE" -d pixel_6
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 >emulator.log 2>&1 &
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+      - name: Take the Wi-Fi away
+        run: |
+          p=moe.shizuku.privileged.api
+          sleep 20
+          adb install -g apk/*.apk
+          adb shell pm grant $p android.permission.WRITE_SECURE_SETTINGS
+          adb shell am start -W -n $p/moe.shizuku.manager.MainActivity; sleep 5; adb shell input keyevent HOME
+          adb push tools/device-tests/network-change.sh /data/local/tmp/
+          adb shell "su 0 setsid sh -c 'sh /data/local/tmp/network-change.sh > /data/local/tmp/network-change.log 2>&1 &'"
+          for i in $(seq 90); do
+            sleep 5; adb reconnect offline >/dev/null 2>&1 || true
+            timeout 20 adb shell cat /data/local/tmp/network-change.log > result 2>/dev/null || true
+            grep -q '^DONE' result && break
+          done
+          cat result | tee -a "$GITHUB_STEP_SUMMARY"
+          adb logcat -d | grep -E 'ShizukuManager|AdbStarter|AdbWifi|AdbDebuggingManager|ctl.stop' | tail -n 150 > log || true
+          grep -q '^DONE 0' result || { cat log; exit 1; }

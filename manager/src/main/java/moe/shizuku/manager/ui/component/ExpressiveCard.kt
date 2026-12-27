@@ -39,6 +39,8 @@ fun ExpressiveCard(
     title: String,
     modifier: Modifier = Modifier,
     body: String? = null,
+    /** One word above the title, for the choice that is right for most people. */
+    tag: String? = null,
     enabled: Boolean = true,
     onClick: (() -> Unit)? = null,
     /**
@@ -99,6 +101,14 @@ fun ExpressiveCard(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                if (tag != null) {
+                    Text(
+                        text = tag,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleMedium,
