@@ -1,5 +1,6 @@
 package moe.shizuku.manager;
 
+import android.annotation.SuppressLint;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.ContextWrapper;
@@ -87,6 +88,15 @@ public class ShizukuSettings {
 
         /** The newest release a background check has already notified about. */
         public static final String KEY_LAST_NOTIFIED_UPDATE = "last_notified_update";
+
+        /** Whether a newer release is installed without anybody pressing a button. */
+        public static final String KEY_AUTO_UPDATE = "auto_update";
+
+        /** The version being installed at this moment, for the new version to find. */
+        public static final String KEY_INSTALLING_UPDATE = "installing_update";
+
+        /** The version this phone would not install, which is not tried again by itself. */
+        public static final String KEY_FAILED_UPDATE = "failed_update";
         public static final String KEY_HELP = "help";
         public static final String KEY_REPORT_BUG = "report_bug";
         public static final String KEY_LEGACY_PAIRING = "legacy_pairing";
@@ -390,6 +400,32 @@ public class ShizukuSettings {
 
     public static void setLastNotifiedUpdate(String version) {
         getPreferences().edit().putString(Keys.KEY_LAST_NOTIFIED_UPDATE, version).apply();
+    }
+
+    public static boolean getAutoUpdate() {
+        return getPreferences().getBoolean(Keys.KEY_AUTO_UPDATE, true);
+    }
+
+    public static void setAutoUpdate(boolean on) {
+        getPreferences().edit().putBoolean(Keys.KEY_AUTO_UPDATE, on).apply();
+    }
+
+    public static String getInstallingUpdate() {
+        return getPreferences().getString(Keys.KEY_INSTALLING_UPDATE, "");
+    }
+
+    /** Written before this returns: installing an update ends the process that asked for it. */
+    @SuppressLint("ApplySharedPref")
+    public static void setInstallingUpdate(String version) {
+        getPreferences().edit().putString(Keys.KEY_INSTALLING_UPDATE, version).commit();
+    }
+
+    public static String getFailedUpdate() {
+        return getPreferences().getString(Keys.KEY_FAILED_UPDATE, "");
+    }
+
+    public static void setFailedUpdate(String version) {
+        getPreferences().edit().putString(Keys.KEY_FAILED_UPDATE, version).apply();
     }
 
     /**

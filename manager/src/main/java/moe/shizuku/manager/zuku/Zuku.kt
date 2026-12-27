@@ -238,6 +238,9 @@ object Zuku {
 
     // ---- running
 
+    /** Whether a module is in the middle of its steps. */
+    val running: Boolean get() = locks.values.any { it.isLocked }
+
     /**
      * Runs module [id]: its steps, or with [on] false the ones that switch it off.
      *

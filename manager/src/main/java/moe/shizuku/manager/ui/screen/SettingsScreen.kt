@@ -286,6 +286,7 @@ fun SettingsScreen(
     var tcpPort by remember { mutableStateOf(ShizukuSettings.getTcpPort().toString()) }
     var systemStartMethod by remember { mutableStateOf(ShizukuSettings.getSystemStartMethod()) }
     var updateMode by remember { mutableStateOf(ShizukuSettings.getUpdateMode()) }
+    var autoUpdate by remember { mutableStateOf(ShizukuSettings.getAutoUpdate()) }
     var nightMode by remember { mutableStateOf(ShizukuSettings.getNightMode()) }
     var themeDialog by remember { mutableStateOf(false) }
     var languageDialog by remember { mutableStateOf(false) }
@@ -1446,6 +1447,16 @@ fun SettingsScreen(
                                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
                             },
                             onClick = { updateDialog = true }
+                        )
+                    }
+                    if (UpdateHelper.hasUpdateSource && updateMode != ShizukuSettings.UpdateMode.OFF) item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.SystemUpdate) },
+                            headlineContent = { Text(stringResource(R.string.settings_auto_update)) },
+                            supportingContent = { Text(stringResource(R.string.settings_auto_update_body)) },
+                            switchState = autoUpdate,
+                            onSwitchChange = { autoUpdate = it; ShizukuSettings.setAutoUpdate(it) }
                         )
                     }
                     item {

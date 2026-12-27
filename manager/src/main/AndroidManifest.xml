@@ -255,6 +255,14 @@
                 android:resource="@xml/zuku_widget_info" />
         </receiver>
 
+        <receiver
+            android:name=".receiver.UpdatedReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <!-- Alarms are set again when the clock or the time zone is changed. -->
         <receiver
             android:name=".zuku.ZukuAlarmReceiver"

@@ -1,6 +1,6 @@
 package moe.shizuku.manager.utils
 
-import android.content.Context
+import android.app.ActivityManager
 import android.widget.Toast
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -13,12 +13,19 @@ import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.ShizukuSettings
 import moe.shizuku.manager.utils.ApkUtils.*
+import moe.shizuku.manager.zuku.Zuku
+import moe.shizuku.manager.zuku.ZukuAccess
+import moe.shizuku.manager.zuku.ZukuChat
+import okhttp3.Cache
+import okhttp3.CacheControl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
 import java.io.File
 import java.io.IOException
+import java.security.DigestOutputStream
 import java.security.MessageDigest
+import rikka.shizuku.Shizuku
 
 /** The `pm install` command the server runs, limited to the user the app runs as. */
 internal fun updateInstallCommand(apkSize: Long, userId: Int): String =
@@ -28,7 +35,13 @@ object UpdateHelper {
     private val app = ShizukuApplication.application
     private val appContext = ShizukuApplication.appContext
 
-    private val client = OkHttpClient()
+    /**
+     * With a small cache, so that asking again sends GitHub the mark of the answer that is here
+     * already. An unchanged list then comes back as a few bytes and not as the whole of it.
+     */
+    private val client by lazy {
+        OkHttpClient.Builder().cache(Cache(File(appContext.cacheDir, "updates-http"), 1024 * 1024)).build()
+    }
     private val json = Json { ignoreUnknownKeys = true }
 
     data class Version(
@@ -85,7 +98,7 @@ object UpdateHelper {
     data class GitHubAsset(
         val name: String,
         val browser_download_url: String,
-        val digest: String
+        val digest: String? = null
     )
 
     private lateinit var latestRelease: Release
@@ -174,77 +187,123 @@ object UpdateHelper {
             CheckResult.Failed(appContext.getString(R.string.update_check_failed))
         }
 
+    /** Installs the newest release for the person who has just asked for it, and says how it goes. */
     suspend fun update() {
-        if (!::latestRelease.isInitialized && !isUpdateAvailable()) return
-
-        Toast
-            .makeText(
-                appContext,
-                appContext.getString(R.string.update_downloading),
-                Toast.LENGTH_SHORT,
-            ).show()
-
-        val apk =
-            latestRelease.download()?.run {
-                val pm = appContext.packageManager
-                val apkPackageName = pm.getPackageArchiveInfo(
-                    this.path, 0
-                )?.packageName
-                if (app.packageName != apkPackageName) {
-                    try {
-                        android.util.Log.d("UpdateHelper", "Changing package name from $apkPackageName to ${app.packageName}")
-
-                        // The name this copy is listed under goes with it: rebuilding the copy
-                        // rebuilds the label too, and an update that quietly put this app's name
-                        // back would undo what the user chose when they hid.
-                        changePackageName(
-                            app.packageName,
-                            displayName = displayNameToKeep(
-                                currentLabel = app.applicationInfo.loadLabel(pm).toString(),
-                                appName = appContext.getString(R.string.app_name)
-                            )
-                        )
-                    } catch (e: Exception) {
-                        Toast
-                            .makeText(
-                                appContext,
-                                appContext.getString(R.string.update_failed),
-                                Toast.LENGTH_SHORT,
-                            ).show()
-                        return@update
-                    }
-                } else {
-                    this
-                }
-            }
-        if (apk == null) {
-            Toast
-                .makeText(
-                    appContext,
-                    appContext.getString(R.string.update_download_failed),
-                    Toast.LENGTH_SHORT,
-                ).show()
-            return
+        val release = availableRelease() ?: return
+        say(R.string.update_downloading)
+        val apk = try {
+            withContext(Dispatchers.IO) { release.download() }
+        } catch (e: Exception) {
+            Diag.warn(TAG, "the update could not be downloaded", e)
+            return say(R.string.update_download_failed)
+        }
+        val fitting = try {
+            withContext(Dispatchers.IO) { fitted(apk) }
+        } catch (e: Exception) {
+            Diag.warn(TAG, "the update could not be given this copy's name", e)
+            return say(R.string.update_failed)
         }
 
         // The server first: it installs the same file with no confirmation, because it runs as
         // shell. The session installer below is what a phone without a running server gets, and
         // for an app that cannot hold INSTALL_PACKAGES that one always stops at the system's
         // dialog - there is no version of it that does not.
-        if (installWithShizuku(apk)) {
-            Diag.info("UpdateHelper", "the update was installed through the server, with no prompt")
+        if (installWithShizuku(release, fitting)) {
             UpdateNotifier.cancel(appContext)
-            Toast.makeText(appContext, appContext.getString(R.string.update_success), Toast.LENGTH_SHORT).show()
-            return
+            return say(R.string.update_success)
         }
 
-        appContext.installPackage(apk) { isSuccess, _ ->
-            val toastMsg =
-                if (isSuccess) appContext.getString(R.string.update_success)
-                else appContext.getString(R.string.update_failed)
-            Toast.makeText(appContext, toastMsg, Toast.LENGTH_SHORT).show()
+        appContext.installPackage(fitting) { isSuccess, _ ->
+            Toast.makeText(
+                appContext, if (isSuccess) R.string.update_success else R.string.update_failed, Toast.LENGTH_SHORT
+            ).show()
             if (isSuccess) UpdateNotifier.cancel(appContext)
         }
+    }
+
+    private suspend fun say(text: Int) = withContext(Dispatchers.Main) {
+        Toast.makeText(appContext, text, Toast.LENGTH_SHORT).show()
+    }
+
+    // ---- without anybody asking
+
+    fun isAutoUpdateEnabled(): Boolean = isCheckForUpdatesEnabled() && ShizukuSettings.getAutoUpdate()
+
+    /** What came of [updateByItself]. */
+    enum class Unattended {
+        /** Installed, not needed, or left to the person. Nothing more to do before the next check. */
+        SETTLED,
+
+        /** Not now: the app is in use, or the download did not come through. */
+        LATER
+    }
+
+    /**
+     * Installs the newest release with nobody watching.
+     *
+     * Only the server can do that, so without one the release is offered in a notification as
+     * before. The install ends this process, so it waits for a moment when nobody is looking at the
+     * app and nothing is at work in it. A release this phone refuses is offered once and then left
+     * alone, and not fetched again twice a day.
+     */
+    suspend fun updateByItself(): Unattended {
+        if (!isAutoUpdateEnabled()) return Unattended.SETTLED
+        val release = availableRelease() ?: return Unattended.SETTLED
+        val version = release.version.toString()
+        if (version == ShizukuSettings.getFailedUpdate() || !Shizuku.pingBinder()) {
+            checkAndNotify()
+            return Unattended.SETTLED
+        }
+        if (inUse()) return Unattended.LATER
+        val apk = try {
+            withContext(Dispatchers.IO) { fitted(release.download()) }
+        } catch (e: Exception) {
+            Diag.warn(TAG, "the update could not be made ready", e)
+            return Unattended.LATER
+        }
+        if (inUse()) return Unattended.LATER
+        if (!installWithShizuku(release, apk)) {
+            ShizukuSettings.setFailedUpdate(version)
+            checkAndNotify()
+        }
+        return Unattended.SETTLED
+    }
+
+    /** Whether ending this process now would be noticed. */
+    private fun inUse(): Boolean {
+        val state = ActivityManager.RunningAppProcessInfo().also(ActivityManager::getMyMemoryState)
+        return state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||
+            ZukuChat.state.value.working || ZukuAccess.busy || Zuku.running
+    }
+
+    /** Called by the new version when it is first there. */
+    fun updated() {
+        val version = getVersionName()
+        val byUs = Version.parse(ShizukuSettings.getInstallingUpdate())
+        ShizukuSettings.setInstallingUpdate("")
+        File(appContext.cacheDir, FOLDER).deleteRecursively()
+        UpdateNotifier.cancel(appContext)
+        if (byUs != null && byUs == Version.parse(version)) {
+            Diag.info(TAG, "updated to $version")
+            UpdateNotifier.notifyUpdated(appContext, version)
+        }
+    }
+
+    /**
+     * [apk] as this copy can install it. A copy hidden under another package name needs the update
+     * under that name as well, and with the label the user chose for it.
+     */
+    private fun fitted(apk: File): File {
+        val pm = appContext.packageManager
+        val name = pm.getPackageArchiveInfo(apk.path, 0)?.packageName ?: throw IOException("This is not an app.")
+        if (app.packageName == name) return apk
+        return apk.changePackageName(
+            app.packageName,
+            displayName = displayNameToKeep(
+                currentLabel = app.applicationInfo.loadLabel(pm).toString(),
+                appName = appContext.getString(R.string.app_name)
+            )
+        )
     }
 
     /**
@@ -262,10 +321,12 @@ object UpdateHelper {
      * False on any failure - no server, no permission, a refused install - and the caller falls
      * back to the session installer, which asks the user instead.
      */
-    private suspend fun installWithShizuku(apk: File): Boolean = withContext(Dispatchers.IO) {
+    private suspend fun installWithShizuku(release: Release, apk: File): Boolean = withContext(Dispatchers.IO) {
         val process = newShellProcess(updateInstallCommand(apk.length(), UserHandleCompat.myUserId()))
             ?: return@withContext false
 
+        // The new version looks for this, because this one is ended before it hears how it went.
+        ShizukuSettings.setInstallingUpdate(release.version.toString())
         try {
             process.outputStream.use { out -> apk.inputStream().use { it.copyTo(out) } }
             val output = process.inputStream.bufferedReader().use { it.readText() }
@@ -273,6 +334,7 @@ object UpdateHelper {
 
             val installed = output.contains("Success")
             if (!installed) {
+                ShizukuSettings.setInstallingUpdate("")
                 Diag.warn(
                     "UpdateHelper",
                     "the server did not install the update: ${output.trim().takeLast(300)}"
@@ -281,6 +343,7 @@ object UpdateHelper {
             installed
         } catch (e: Throwable) {
             Diag.warn("UpdateHelper", "the server could not install the update", e)
+            ShizukuSettings.setInstallingUpdate("")
             false
         } finally {
             runCatching { process.destroy() }
@@ -316,7 +379,7 @@ object UpdateHelper {
         }
 
     private fun requestLatestRelease(): Release {
-        val url = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases"
+        val url = "https://api.github.com/repos/${BuildConfig.UPDATE_REPO}/releases?per_page=10"
         val request =
             Request.Builder()
                 .url(url)
@@ -372,7 +435,8 @@ object UpdateHelper {
                         version = version,
                         filename = asset.name,
                         url = asset.browser_download_url,
-                        digest = asset.digest,
+                        // Without it there is no telling whether what arrived is what was published.
+                        digest = asset.digest ?: return@mapNotNull null,
                         notes = release.body
                     )
                 }.maxByOrNull { it.version }
@@ -393,27 +457,44 @@ object UpdateHelper {
         return appContext.getString(R.string.update_check_rate_limited)
     }
 
-    private suspend fun Release.download(): File =
-        withContext(Dispatchers.IO) {
-            val request = Request.Builder().url(url).build()
-            val response = client.newCall(request).execute()
+    /** The APK of this release, checked against the hash GitHub has for it. Fetched once, however often it is needed. */
+    private fun Release.download(): File {
+        val folder = File(appContext.cacheDir, FOLDER).apply { mkdirs() }
+        val apk = File(folder, "$version.apk")
+        if (apk.isFile && "sha256:" + apk.sha256() == digest) return apk
+        folder.listFiles()?.forEach { it.delete() }
 
-            val apkFile = File(appContext.cacheDir, filename)
-            apkFile.outputStream().use { out ->
-                response.body?.byteStream()?.copyTo(out)
-            }
-
-            val downloadedDigest = "sha256:" + apkFile.sha256()
-            if (downloadedDigest != digest)
-                throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
-
-            apkFile
+        val hash = MessageDigest.getInstance("SHA-256")
+        // Not through the cache, which would keep a second copy of it.
+        val request = Request.Builder().url(url).cacheControl(CacheControl.Builder().noStore().build()).build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) throw IOException("the server answered ${response.code}")
+            val body = response.body ?: throw IOException("the server sent nothing")
+            DigestOutputStream(apk.outputStream(), hash).use { body.byteStream().copyTo(it) }
         }
+        if ("sha256:" + hash.digest().hex() != digest) {
+            apk.delete()
+            throw SecurityException("Digest of downloaded file does not match the one reported by GitHub")
+        }
+        return apk
+    }
+
+    private const val TAG = "UpdateHelper"
+    private const val FOLDER = "updates"
+
+    private fun ByteArray.hex(): String = joinToString("") { "%02x".format(it) }
 
     fun File.sha256(): String {
-        val bytes = readBytes()
-        val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        return digest.joinToString("") { "%02x".format(it) }
+        val hash = MessageDigest.getInstance("SHA-256")
+        inputStream().use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val read = input.read(buffer)
+                if (read < 0) break
+                hash.update(buffer, 0, read)
+            }
+        }
+        return hash.digest().hex()
     }
 
 }

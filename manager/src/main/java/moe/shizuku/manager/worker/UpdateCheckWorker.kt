@@ -1,6 +1,7 @@
 package moe.shizuku.manager.worker
 
 import android.content.Context
+import android.net.ConnectivityManager
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
@@ -28,7 +29,15 @@ class UpdateCheckWorker(context: Context, params: WorkerParameters) :
     override suspend fun doWork(): Result {
         if (!UpdateHelper.isCheckForUpdatesEnabled()) return Result.success()
 
-        runCatching { UpdateHelper.checkAndNotify() }
+        runCatching {
+            if (!UpdateHelper.isAutoUpdateEnabled()) UpdateHelper.checkAndNotify()
+            else if (UpdateHelper.isUpdateAvailable()) {
+                UpdateInstallWorker.enqueue(applicationContext)
+                // The install waits for Wi-Fi. Without any, the person can still do it now.
+                val network = applicationContext.getSystemService(ConnectivityManager::class.java)
+                if (network?.isActiveNetworkMetered == true) UpdateHelper.checkAndNotify()
+            }
+        }
             .onFailure { Diag.warn(TAG, "Background update check failed", it) }
         return Result.success()
     }

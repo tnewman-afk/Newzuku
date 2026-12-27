@@ -1041,6 +1041,11 @@
     <string name="update_available_version">Version %1$s is available</string>
     <string name="update_whats_new_title">What\'s new in %1$s</string>
     <string name="update_notification_channel">App updates</string>
+    <string name="update_done_channel">Finished updates</string>
+    <string name="update_done_title">Newzuku updated to %1$s</string>
+    <string name="update_done_text">The new version is running. Automatic updates can be turned off in Settings.</string>
+    <string name="settings_auto_update">Install updates automatically</string>
+    <string name="settings_auto_update_body">Downloads new versions on Wi-Fi and installs them through Shizuku while you are not using the app. Without Shizuku running, you get a notification instead.</string>
     <string name="update_notification_title">Shizuku update available</string>
     <string name="update_notification_text">Version %1$s is available. Tap to open Shizuku.</string>
     <string name="snackbar_action_update">Update</string>

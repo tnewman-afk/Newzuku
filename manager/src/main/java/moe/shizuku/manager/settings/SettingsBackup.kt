@@ -74,6 +74,8 @@ object SettingsBackup {
         AutoStartGate.PENDING,
         AutoStartGate.DISARMING,
         "last_notified_update",
+        "installing_update",
+        "failed_update",
         "last_adb_port",
         "last_adb_port_boot",
         "last_adb_transport",

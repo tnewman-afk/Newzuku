@@ -13,6 +13,7 @@ import moe.shizuku.manager.R
 object UpdateNotifier {
 
     private const val CHANNEL_ID = "updates"
+    private const val DONE_CHANNEL_ID = "updated"
     private const val NOTIFICATION_ID = 1454
 
     /**
@@ -22,13 +23,24 @@ object UpdateNotifier {
      * the caller uses that to leave the version unrecorded, so granting the permission later
      * lets the next background check offer it again.
      */
-    fun notify(context: Context, version: String): Boolean {
+    fun notify(context: Context, version: String): Boolean = post(
+        context, CHANNEL_ID, R.string.update_notification_channel, NotificationManager.IMPORTANCE_DEFAULT,
+        context.getString(R.string.update_notification_title), context.getString(R.string.update_notification_text, version)
+    )
+
+    /** Says that the app has updated itself. Quietly, because there is nothing to do about it. */
+    fun notifyUpdated(context: Context, version: String): Boolean = post(
+        context, DONE_CHANNEL_ID, R.string.update_done_channel, NotificationManager.IMPORTANCE_LOW,
+        context.getString(R.string.update_done_title, version), context.getString(R.string.update_done_text)
+    )
+
+    private fun post(context: Context, channel: String, channelName: Int, importance: Int, title: String, text: String): Boolean {
         val manager = context.getSystemService(NotificationManager::class.java)
             ?: return false
         manager.createChannelCompat(
-            CHANNEL_ID,
-            context.getString(R.string.update_notification_channel),
-            NotificationManager.IMPORTANCE_DEFAULT
+            channel,
+            context.getString(channelName),
+            importance
         )
         if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
 
@@ -45,10 +57,9 @@ object UpdateNotifier {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val text = context.getString(R.string.update_notification_text, version)
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_system_icon)
-            .setContentTitle(context.getString(R.string.update_notification_title))
+            .setContentTitle(title)
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)

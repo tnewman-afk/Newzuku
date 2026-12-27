@@ -1,0 +1,107 @@
+name: Release
+
+# Push a tag such as v15.1.0 and this builds that version, signs it and publishes it. Phones find it
+# there by themselves. Started by hand it does the same and publishes nothing.
+#
+# The key is in the "release" environment, which only main and version tags may use. The job that
+# has it runs no code of ours or of any library: it takes the finished APK and signs it.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: release
+    permissions:
+      contents: write
+    env:
+      # The certificate every Newzuku has been signed with. Another one could not be installed over it.
+      CERTIFICATE: 512a2f14a38fdf8c84090d46074fdf2e0680de97605031b8f9b05dafdcb9de89
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned
+
+      - name: Sign
+        env:
+          KEYSTORE: ${{ secrets.NEWZUKU_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.NEWZUKU_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.NEWZUKU_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.NEWZUKU_KEY_PASSWORD }}
+          DEVELOPMENT_KEYSTORE: ${{ secrets.DEVELOPMENT_KEYSTORE }}
+        run: |
+          set -euo pipefail
+          umask 077
+          if [ -z "$KEYSTORE" ]; then
+            echo "::error::The signing key is not here yet. Run tools/set-signing-key.ps1 on the computer that has it."
+            exit 1
+          fi
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          keys=$(mktemp -d); trap 'rm -rf "$keys"' EXIT
+          printf %s "$KEYSTORE" | base64 -d > "$keys/newzuku"
+
+          apk=$(ls apk/*.apk); [ "$(wc -l <<< "$apk")" = 1 ]
+          version=$("$tools/aapt2" dump badging "$apk" | sed -n "s/^package:.* versionName='\([^']*\)'.*/\1/p")
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME and the app says it is $version. Change build.gradle or the tag."
+            exit 1
+          fi
+
+          mkdir -p signed handover
+          new=(--ks "$keys/newzuku" --ks-pass env:KEYSTORE_PASSWORD --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASSWORD)
+          "$tools/apksigner" sign "${new[@]}" --out "signed/Newzuku-$version.apk" "$apk"
+          rm -f signed/*.idsig
+          "$tools/apksigner" verify --print-certs "signed/Newzuku-$version.apk" | tee certs
+          if [ "$(grep -c 'certificate SHA-256 digest' certs)" != 1 ] || ! grep -q "$CERTIFICATE" certs; then
+            echo "::error::This is not the key Newzuku is signed with. Nothing was published."
+            exit 1
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+
+          # A phone with a build from the development computer has that computer's key on it. This one
+          # is signed by both, which is Android's way of handing over from one key to the next.
+          if [ -n "$DEVELOPMENT_KEYSTORE" ]; then
+            printf %s "$DEVELOPMENT_KEYSTORE" | base64 -d > "$keys/development"
+            old=(--ks "$keys/development" --ks-pass pass:android --ks-key-alias androiddebugkey --key-pass pass:android)
+            "$tools/apksigner" rotate --out "$keys/lineage" --old-signer "${old[@]}" --new-signer "${new[@]}"
+            "$tools/apksigner" sign --lineage "$keys/lineage" --rotation-min-sdk-version 28 "${old[@]}" --next-signer "${new[@]}" \
+              --out "handover/Newzuku-$version-handover.apk" "$apk"
+            rm -f handover/*.idsig
+          fi
+
+      - name: Keep the build that hands over from the development key
+        if: ${{ hashFiles('handover/*.apk') != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: handover
+          path: handover/*.apk
+          retention-days: 30
+
+      - name: Keep the signed app
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed
+          path: |
+            signed/*.apk
+            mapping/*.txt
+          retention-days: 90
+
+      - name: Publish
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # A version with something after it, such as v15.2.0-beta1, goes to those who chose Dev.
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease;; *) kind=--latest;; esac
+          gh release create "$GITHUB_REF_NAME" "signed/Newzuku-$VERSION.apk" --repo "$GITHUB_REPOSITORY" \
+            --verify-tag --title "Newzuku $VERSION" --generate-notes "$kind"
