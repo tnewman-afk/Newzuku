@@ -205,8 +205,8 @@ git tag v15.1.0
 git push origin v15.1.0
 ```
 
-[GitHub builds, tests, signs and publishes it](.github/workflows/release.yml). A tag with something after
-the version, such as `v15.2.0-beta1`, only goes to people who chose Dev updates. The signing key is a
+[GitHub builds, tests, signs and publishes it](.github/workflows/release.yml). A version with `.r` and a
+number after it, such as `v15.1.0.r1`, only goes to people who chose Dev updates. The signing key is a
 secret that only the signing job can use, and [`tools/set-signing-key.ps1`](tools/set-signing-key.ps1) puts
 it there. GitHub never gives a secret back, so keep a copy of the key somewhere safe.
 
