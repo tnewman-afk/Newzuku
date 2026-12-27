@@ -196,6 +196,22 @@ The APK is written to `out/apk`. For your own signing key, create `signing.prope
 debug key is used. Building with `-Pnewzuku.repo=owner/name` turns on update checks and bug report
 links for that GitHub repository. By default there are none.
 
+### Releases
+
+Raise `versionCode` and `versionName` in `build.gradle`, then push a tag with the same version:
+
+```
+git tag v15.1.0
+git push origin v15.1.0
+```
+
+[GitHub builds, tests, signs and publishes it](.github/workflows/release.yml). A tag with something after
+the version, such as `v15.2.0-beta1`, only goes to people who chose Dev updates. The signing key is a
+secret that only the signing job can use, and [`tools/set-signing-key.ps1`](tools/set-signing-key.ps1) puts
+it there. GitHub never gives a secret back, so keep a copy of the key somewhere safe.
+
+Phones look for a release twice a day. They download it on Wi-Fi and install it through Shizuku while
+the app is not in use, without a prompt. This can be turned off in Settings.
 The logo and every icon come from [`tools/make_brand.py`](tools/make_brand.py).
 
 ## Credits
