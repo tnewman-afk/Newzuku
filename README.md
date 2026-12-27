@@ -63,8 +63,8 @@ and any network will do, also one without internet.
    only needed the first time.
 2. Tap **Start**. When Android asks about this network, choose **Always allow**.
 
-You can then leave that Wi-Fi, join another or switch it off. Android ends wireless debugging when the
-network changes and used to take Shizuku with it. Newzuku turns on USB debugging as well when it starts,
+You can then leave that Wi-Fi, join another or switch it off. Up to Android 16, leaving the network ends
+wireless debugging, and that used to take Shizuku with it. Newzuku turns on USB debugging as well when it starts,
 which keeps the service up without a cable, and can start it again without a network until the phone
 restarts. This is **Keep running when Wi-Fi changes** in Settings, under Wireless debugging.
 

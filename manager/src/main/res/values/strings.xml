@@ -904,7 +904,7 @@
     <string name="home_system_summary">Run Shizuku as the system user (UID 1000) instead of as adb: Samsung only, through the FOTA agent those builds ship</string>
     <string name="home_adb_command_summary">Run one command on a computer. It then runs until the phone restarts.</string>
     <string name="settings_keep_across_networks">Keep running when Wi-Fi changes</string>
-    <string name="settings_keep_across_networks_summary">Starting over wireless debugging also turns on USB debugging. Without it, Android stops Shizuku when you leave the Wi-Fi it was started on. No cable is needed.</string>
+    <string name="settings_keep_across_networks_summary">Starting over wireless debugging also turns on USB debugging. Without it, Android can stop Shizuku when you leave the Wi-Fi it was started on. No cable is needed.</string>
     <string name="settings_tcp_mode">TCP mode</string>
     <string name="settings_tcp_mode_summary">"Allows Shizuku to restart without Wi-Fi. (Shizuku must have started once since reboot)"</string>
     <string name="settings_tcp_mode_dialog_close_port">"The TCP port will be closed immediately. You will need Wi-Fi to turn on TCP mode again. Continue?"</string>
@@ -977,7 +977,7 @@
     <string name="setup_action_done">Done</string>
     <string name="setup_action_pair">Pair this phone</string>
     <string name="home_no_computer_title">Start without a computer</string>
-    <string name="home_no_computer_body">Pair Newzuku with this phone once, and it starts with one tap from then on. It keeps running when your Wi-Fi changes. After the phone restarts, it needs Wi-Fi once.</string>
+    <string name="home_no_computer_body">Pair Newzuku with this phone once, and it starts with one tap from then on. It keeps running when your Wi-Fi changes. After the phone restarts, it needs Wi-Fi once. If Android asks about the network, choose Always allow.</string>
     <string name="home_no_computer_action">Set it up</string>
     <string name="home_no_computer_done">Done. The next start needs no computer.</string>
     <string name="setup_welcome_title">Welcome to Newzuku</string>
@@ -990,7 +990,7 @@
     <string name="setup_computer_body">No root and no wireless debugging. Connect to a computer once and run one command; after that it runs until the phone restarts.</string>
     <string name="setup_recommended">Recommended</string>
     <string name="setup_wireless_title">On this phone</string>
-    <string name="setup_wireless_body">No computer and no root. Pair it once, then it starts with one tap and keeps running when your Wi-Fi changes. After the phone restarts, it needs Wi-Fi once to start.</string>
+    <string name="setup_wireless_body">No computer and no root. Pair it once, then it starts with one tap and keeps running when your Wi-Fi changes. After the phone restarts, it needs Wi-Fi once to start. If Android asks about the network, choose Always allow.</string>
     <string name="setup_usb_title">USB debugging</string>
     <string name="setup_usb_body">Works without root. Needs the classic ADB port; if it is not open, connect to a computer once to start Shizuku.</string>
     <string name="setup_permissions_title">Optional permissions</string>

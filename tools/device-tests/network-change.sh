@@ -37,7 +37,12 @@ for keep in false true; do
   start; say 'started over wireless debugging'; first=$(pid shizuku_server)
   leave; say 'left the network'; left=$(pid shizuku_server)
   join; say 'on a network again'
-  if [ $keep = false ]; then echo "  without it the server is $([ "$left" = - ] && echo gone || echo 'still there')"; continue; fi
+  if [ $keep = false ]; then # Only to compare with: what Android does by itself differs between versions.
+    if [ "$first" = - ]; then echo '  it did not start, so this says nothing'
+    elif [ "$left" = - ]; then echo '  without it the server is gone'
+    else echo '  without it the server is still there'; fi
+    continue
+  fi
   [ "$first" = - ]; expect 'it started' $? 1
   expect 'the same server after leaving the network' "$left" "$first"
   expect 'the same server on a network again' "$(pid shizuku_server)" "$first"
