@@ -903,6 +903,8 @@
     <string name="home_system_title">Start via System UID</string>
     <string name="home_system_summary">Run Shizuku as the system user (UID 1000) instead of as adb: Samsung only, through the FOTA agent those builds ship</string>
     <string name="home_adb_command_summary">Run one command on a computer. It then runs until the phone restarts.</string>
+    <string name="settings_keep_across_networks">Keep running when Wi-Fi changes</string>
+    <string name="settings_keep_across_networks_summary">Starting over wireless debugging also turns on USB debugging. Without it, Android stops Shizuku when you leave the Wi-Fi it was started on. No cable is needed.</string>
     <string name="settings_tcp_mode">TCP mode</string>
     <string name="settings_tcp_mode_summary">"Allows Shizuku to restart without Wi-Fi. (Shizuku must have started once since reboot)"</string>
     <string name="settings_tcp_mode_dialog_close_port">"The TCP port will be closed immediately. You will need Wi-Fi to turn on TCP mode again. Continue?"</string>

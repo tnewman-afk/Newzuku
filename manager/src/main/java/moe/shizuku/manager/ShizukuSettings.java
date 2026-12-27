@@ -37,6 +37,9 @@ public class ShizukuSettings {
         public static final String KEY_BOOT_COUNT = "boot_count";
         public static final String KEY_TCP_MODE = "tcp_mode";
         public static final String KEY_TCP_PORT = "tcp_port";
+
+        /** Whether a wireless start also makes sure that Shizuku outlives the Wi-Fi it was started on. */
+        public static final String KEY_KEEP_ACROSS_NETWORKS = "keep_across_networks";
         public static final String KEY_AUTO_DISABLE_USB_DEBUGGING = "auto_disable_usb_debugging";
         public static final String KEY_AUTO_DISABLE_USB_DEBUGGING_AFTER_START = "auto_disable_usb_debugging_after_start";
         public static final String KEY_AUTO_DISABLE_WIRELESS_DEBUGGING = "auto_disable_wireless_debugging";
@@ -766,6 +769,14 @@ public class ShizukuSettings {
             WatchdogAlarmReceiver.cancel(context);
         }
         return;
+    }
+
+    public static boolean getKeepAcrossNetworks() {
+        return getPreferences().getBoolean(Keys.KEY_KEEP_ACROSS_NETWORKS, true);
+    }
+
+    public static void setKeepAcrossNetworks(boolean enable) {
+        getPreferences().edit().putBoolean(Keys.KEY_KEEP_ACROSS_NETWORKS, enable).apply();
     }
 
     public static boolean getTcpMode() {

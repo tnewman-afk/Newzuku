@@ -205,6 +205,7 @@ class AdbStartRun(
             //               platform will not run wireless debugging without a network
             //               (Android 17) or the start needs the classic port to outlive
             //               a reboot (the head-unit fallback). See the branch below.
+            //               The other one is [NetworkChange], which is a setting.
             // Forcing USB debugging on is what the old USB "fallback" did, and it is
             // what killed Shizuku on some Chinese devices when the USB mode was File
             // Transfer and the screen went off, so the exception stays as narrow as
@@ -304,6 +305,8 @@ class AdbStartRun(
                 if (classicFallback) {
                     applicationContext.writeGlobalLongSetting("adb_allowed_connection_time", 0L)
                 }
+            } else if (NetworkChange.prepare(applicationContext)) {
+                usbDebuggingOn = true
             }
 
             var tcpPort = EnvironmentUtils.getAdbTcpPort()

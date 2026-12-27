@@ -259,6 +259,7 @@ fun SettingsScreen(
     var forceWireless by remember { mutableStateOf(ShizukuSettings.getForceWirelessDebugging()) }
     val forceWirelessActive = wirelessSupported && forceWireless
     var tcpMode by remember { mutableStateOf(ShizukuSettings.getTcpMode()) }
+    var keepAcrossNetworks by remember { mutableStateOf(ShizukuSettings.getKeepAcrossNetworks()) }
     // Whether this device's start without Wi-Fi rests on the classic port (a radio that drops Wi-Fi
     // for a hotspot, or SELinux not enforced); off the main thread, it reads selinuxfs.
     val classicPortFallback by produceState(initialValue = false) {
@@ -983,6 +984,16 @@ fun SettingsScreen(
             if (currentSection == SettingsSection.WIRELESS) {
             item {
                 SegmentedColumn(modifier = Modifier.fillMaxWidth()) {
+                    item {
+                        SegmentedListItem(
+                            centerSlots = true,
+                            leadingContent = { SettingsIcon(Icons.Outlined.Wifi) },
+                            headlineContent = { Text(stringResource(R.string.settings_keep_across_networks)) },
+                            supportingContent = { Text(stringResource(R.string.settings_keep_across_networks_summary)) },
+                            switchState = keepAcrossNetworks,
+                            onSwitchChange = { keepAcrossNetworks = it; ShizukuSettings.setKeepAcrossNetworks(it) }
+                        )
+                    }
                     item {
                         SegmentedListItem(
                             centerSlots = true,
