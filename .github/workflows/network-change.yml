@@ -32,6 +32,9 @@ jobs:
         image: ['android-36', 'android-37.0']
     env:
       IMAGE: system-images;${{ matrix.image }};google_apis;x86_64
+      # Said outright, because the two programs below each have an idea of their own about it.
+      ANDROID_USER_HOME: /home/runner/.android
+      ANDROID_AVD_HOME: /home/runner/.android/avd
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,12 +48,18 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           sdk=$ANDROID_HOME/cmdline-tools/latest/bin
-          (yes || true) | $sdk/sdkmanager --licenses >/dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
+          (yes || true) 2>/dev/null | $sdk/sdkmanager --licenses >/dev/null
           $sdk/sdkmanager emulator platform-tools "$IMAGE" | tail -n 1
           echo no | $sdk/avdmanager create avd -n phone -k "$IMAGE" -d pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 >emulator.log 2>&1 &
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
-          timeout 600 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          for i in $(seq 120); do
+            [ "$(timeout 10 "$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed 2>/dev/null)" = 1 ] && exit 0
+            pgrep -f qemu-system >/dev/null || [ "$i" -lt 6 ] || break
+            sleep 4
+          done
+          tail -n 40 emulator.log; df -h / ; exit 1
       - name: Take the Wi-Fi away
         run: |
           p=moe.shizuku.privileged.api
