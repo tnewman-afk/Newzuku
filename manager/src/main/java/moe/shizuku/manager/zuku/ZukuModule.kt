@@ -27,7 +27,9 @@ data class ZukuModule(
     val triggers: List<ZukuTrigger> = emptyList(),
     val steps: List<ZukuStep> = emptyList(),
     /** What switching it off does. Only a [ZukuKind.SWITCH] has these. */
-    val undo: List<ZukuStep> = emptyList()
+    val undo: List<ZukuStep> = emptyList(),
+    /** An SVG for its tile, its widget and the list. Empty for the icon every module has. */
+    val icon: String = ""
 )
 
 enum class ZukuKind(val id: String) {
@@ -69,6 +71,7 @@ object ZukuCodec {
             put("id", module.id)
             put("name", module.name)
             if (module.description.isNotBlank()) put("description", module.description)
+            if (module.icon.isNotBlank()) put("icon", module.icon)
             behaviour(module).forEach { (key, value) -> put(key, value) }
         }
     )
@@ -76,8 +79,8 @@ object ZukuCodec {
     /**
      * What a module does, as one short string: two modules with the same one do the same thing.
      *
-     * This is what an approval is given to. The name and the description are left out, so that
-     * renaming a module does not ask again, and everything that can change what runs is in.
+     * This is what an approval is given to. The name, the description and the icon are left out, so
+     * that renaming a module does not ask again, and everything that can change what runs is in.
      */
     fun fingerprint(module: ZukuModule): String =
         MessageDigest.getInstance("SHA-256")
@@ -133,7 +136,8 @@ object ZukuCodec {
                 trigger(it, "triggers[$index]", problems)
             },
             steps = steps(root, "steps", "steps", problems, 0),
-            undo = if (kind == ZukuKind.SWITCH) steps(root, "undo", "undo", problems, 0) else emptyList()
+            undo = if (kind == ZukuKind.SWITCH) steps(root, "undo", "undo", problems, 0) else emptyList(),
+            icon = root.text("icon").orEmpty().trim()
         )
         problems += check(module)
         if (problems.isNotEmpty()) throw ZukuFormatException(problems.distinct())
@@ -143,6 +147,7 @@ object ZukuCodec {
     /** What is wrong with a module that was put together in the editor. */
     fun check(module: ZukuModule): List<String> = buildList {
         if (module.name.isBlank()) add("name: give the module a name.")
+        if (module.icon.isNotBlank()) ZukuIcon.problem(module.icon)?.let { add("icon: $it") }
         if (module.steps.isEmpty()) add("steps: add at least one step.")
         if (module.kind == ZukuKind.SWITCH && module.undo.isEmpty()) {
             add("undo: a switch needs the steps that switch it off again.")

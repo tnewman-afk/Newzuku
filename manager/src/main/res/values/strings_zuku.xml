@@ -42,13 +42,11 @@
     <string name="zuku_delete_title">Delete %1$s?</string>
     <string name="zuku_delete_body">Its widgets and tile stop working. This cannot be undone.</string>
     <string name="zuku_delete_body_on">It is on now, and deleting it does not turn it off. Turn it off first if you want what it changed put back. This cannot be undone.</string>
-    <string name="zuku_tile_body">There are three Quick Settings tiles for modules. Choose one for this module.</string>
-    <string name="zuku_tile">Zuku tile %1$d</string>
-    <string name="zuku_tile_1">Zuku tile 1</string>
-    <string name="zuku_tile_2">Zuku tile 2</string>
-    <string name="zuku_tile_3">Zuku tile 3</string>
+    <string name="zuku_remove_tile">Remove tile</string>
+    <string name="zuku_tile_added">%1$s is in your Quick Settings</string>
     <string name="zuku_tile_empty">Not used</string>
-    <string name="zuku_tile_by_hand">Edit your Quick Settings and add Zuku tile %1$d.</string>
+    <string name="zuku_tile_none_left">All %1$d tiles are used. Remove one from another module first.</string>
+    <string name="zuku_tile_by_hand">Edit your Quick Settings and add the tile called Zuku Modules. It takes the name and icon of this module.</string>
     <string name="zuku_widget_by_hand">Your home screen does not let apps add widgets. Hold an empty spot on it and add the Zuku Modules widget.</string>
     <string name="zuku_widget_blocked_title">Allow Home screen shortcuts?</string>
     <string name="zuku_widget_blocked_body">Your phone does not let Newzuku add anything to the home screen. Newzuku can switch that on for itself, and then add the widget.</string>
@@ -122,8 +120,8 @@
     <string name="zuku_ai_no_answer">The AI did not answer in time.</string>
     <string name="zuku_ai_may">What the AI may do</string>
     <string name="zuku_full">Full phone access</string>
-    <string name="zuku_full_on">It explores, runs commands and tests without asking. You see everything it does and can stop it.</string>
-    <string name="zuku_full_off">It asks you before every command.</string>
+    <string name="zuku_full_on">It does what you ask without asking back: commands, files, downloads, even building and installing apps. You see everything it does and can stop it.</string>
+    <string name="zuku_full_off">It asks you before every command and every file it changes.</string>
     <string name="zuku_full_note">Anything that would stop Shizuku is always asked about, and a module runs only after you approve it. The AI can read what is on your screen and send it to its maker. Apps you allowed in Shizuku could read the sign-in it keeps on the phone.</string>
 
     <string name="zuku_sign_in_starting">Starting…</string>
@@ -164,10 +162,16 @@
 
     <string name="zuku_ask_channel">Questions from AI</string>
     <string name="zuku_ask_stop">This would stop Shizuku. Let the AI do it?</string>
+    <string name="zuku_ask_file">Let the AI do this?</string>
     <string name="zuku_ask_command">Let the AI run this?</string>
     <string name="zuku_by_hand_only">Only you can press this, with your finger on the screen.</string>
     <string name="zuku_ask_allow">Allow</string>
     <string name="zuku_ask_refuse">Don\'t allow</string>
+
+    <string name="zuku_linux">Linux for the AI</string>
+    <string name="zuku_linux_body">Takes %1$s. The AI set it up to build apps and run programs Android does not have. It comes back when the AI needs it.</string>
+    <string name="zuku_linux_remove_title">Remove Linux?</string>
+    <string name="zuku_linux_remove_body">This deletes everything the AI installed and made in it, and the key it signs its apps with. Apps already on your phone stay, but the AI cannot update them without that key.</string>
 
     <string name="zuku_link">AI on a computer or in another app</string>
     <string name="zuku_link_on">Allow it to connect</string>

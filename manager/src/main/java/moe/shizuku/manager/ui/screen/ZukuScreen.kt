@@ -1,9 +1,7 @@
 package moe.shizuku.manager.ui.screen
 
 import android.app.StatusBarManager
-import android.content.ComponentName
 import android.content.Context
-import android.graphics.drawable.Icon as SystemIcon
 import android.os.Build
 import android.text.format.DateUtils
 import android.widget.Toast
@@ -46,6 +44,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -72,13 +71,14 @@ import moe.shizuku.manager.zuku.ZukuAiSetup
 import moe.shizuku.manager.zuku.ZukuApps
 import moe.shizuku.manager.zuku.ZukuCatalog
 import moe.shizuku.manager.zuku.ZukuChat
+import moe.shizuku.manager.zuku.ZukuIcon
 import moe.shizuku.manager.zuku.ZukuKind
 import moe.shizuku.manager.zuku.ZukuModule
 import moe.shizuku.manager.zuku.ZukuNavigation
 import moe.shizuku.manager.zuku.ZukuRunActivity
 import moe.shizuku.manager.zuku.ZukuRunner
 import moe.shizuku.manager.zuku.ZukuStep
-import moe.shizuku.manager.zuku.ZukuTileService
+import moe.shizuku.manager.zuku.ZukuTiles
 import moe.shizuku.manager.zuku.ZukuTree
 import moe.shizuku.manager.zuku.ZukuWidgetProvider
 
@@ -206,7 +206,7 @@ private fun ZukuListPage(bottomPadding: Dp, onBack: () -> Unit, open: (ZukuPage)
                     SegmentedListItem(
                         headlineContent = { Text(entry.module.name) },
                         supportingContent = { Text(zukuStatus(entry)) },
-                        leadingContent = { Icon(Icons.Outlined.Widgets, contentDescription = null) },
+                        leadingContent = { ZukuPicture(entry.module) },
                         trailingContent = { if (entry.approved) ZukuRunControl(entry) },
                         focusableOnTelevision = false,
                         centerSlots = true,
@@ -216,6 +216,14 @@ private fun ZukuListPage(bottomPadding: Dp, onBack: () -> Unit, open: (ZukuPage)
             }
         } }
     }
+}
+
+/** The module's own icon, or the one of a module without. */
+@Composable
+internal fun ZukuPicture(module: ZukuModule, size: Dp = 24.dp) {
+    val drawn = remember(module.icon) { ZukuIcon.bitmap(module.icon)?.asImageBitmap() }
+    if (drawn == null) Icon(Icons.Outlined.Widgets, contentDescription = null, Modifier.size(size))
+    else Icon(drawn, contentDescription = null, Modifier.size(size))
 }
 
 @Composable
@@ -321,11 +329,13 @@ private fun ZukuModulePage(id: String, bottomPadding: Dp, onBack: () -> Unit, op
     var entry by remember { mutableStateOf<Zuku.Entry?>(null) }
     var log by remember { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }
-    var choosingTile by remember { mutableStateOf(false) }
+    var tile by remember { mutableStateOf(false) }
+    var placing by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
     var blocked by remember { mutableStateOf(false) }
     LaunchedEffect(changes) {
         val read = withContext(Dispatchers.IO) { Zuku.get(id) to Zuku.log(id) }
+        tile = withContext(Dispatchers.IO) { ZukuTiles.of(id) != null }
         if (read.first == null) onBack()
         entry = read.first
         log = read.second
@@ -339,6 +349,7 @@ private fun ZukuModulePage(id: String, bottomPadding: Dp, onBack: () -> Unit, op
             // What is approved is read first: the whole of it, and before anything can be pressed.
             val shown = draft ?: module
             ZukuNote(stringResource(if (now.isNew) R.string.zuku_review_new else R.string.zuku_review_changed))
+            if (shown.icon.isNotBlank()) ZukuPicture(shown, 48.dp)
             if (shown.description.isNotBlank()) Text(shown.description, style = MaterialTheme.typography.bodyLarge)
             ZukuWhole(shown)
             if (ZukuRunner.stopsShizuku(shown.steps + shown.undo, context.packageName, Zuku.user)) {
@@ -361,6 +372,7 @@ private fun ZukuModulePage(id: String, bottomPadding: Dp, onBack: () -> Unit, op
         if (now.approved) {
             if (module.description.isNotBlank()) Text(module.description, style = MaterialTheme.typography.bodyLarge)
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (module.icon.isNotBlank()) ZukuPicture(module, 32.dp)
                 Text(
                     when {
                         now.shown.isNotEmpty() -> now.shown
@@ -384,7 +396,13 @@ private fun ZukuModulePage(id: String, bottomPadding: Dp, onBack: () -> Unit, op
                 PillButtonQuiet(onClick = {
                     scope.launch { if (ZukuWidgetProvider.blocked(context)) blocked = true else addWidget(context, id) }
                 }) { Text(stringResource(R.string.zuku_add_widget)) }
-                PillButtonQuiet(onClick = { choosingTile = true }) { Text(stringResource(R.string.zuku_add_tile)) }
+                PillButtonQuiet(enabled = !placing, onClick = {
+                    placing = true
+                    scope.launch {
+                        if (tile) ZukuTiles.remove(context, id) else addTile(context, module)
+                        placing = false
+                    }
+                }) { Text(stringResource(if (tile) R.string.zuku_remove_tile else R.string.zuku_add_tile)) }
             }
             ZukuWhole(module)
             if (module.triggers.isNotEmpty()) SegmentedColumn {
@@ -430,7 +448,7 @@ private fun ZukuModulePage(id: String, bottomPadding: Dp, onBack: () -> Unit, op
         title = { Text(stringResource(R.string.zuku_delete_title, module.name)) },
         text = { Text(stringResource(if (now.on) R.string.zuku_delete_body_on else R.string.zuku_delete_body)) },
         confirmButton = {
-            PillButton(onClick = { deleting = false; scope.launch(Dispatchers.IO) { Zuku.delete(id) } }) { Text(stringResource(R.string.zuku_delete)) }
+            PillButton(onClick = { deleting = false; Zuku.scope.launch { Zuku.delete(id) } }) { Text(stringResource(R.string.zuku_delete)) }
         },
         dismissButton = { PillButtonQuiet(onClick = { deleting = false }) { Text(stringResource(android.R.string.cancel)) } }
     )
@@ -447,42 +465,25 @@ private fun ZukuModulePage(id: String, bottomPadding: Dp, onBack: () -> Unit, op
         },
         dismissButton = { PillButtonQuiet(onClick = { blocked = false }) { Text(stringResource(android.R.string.cancel)) } }
     )
-
-    if (choosingTile) AppAlertDialog(
-        onDismissRequest = { choosingTile = false },
-        title = { Text(stringResource(R.string.zuku_add_tile)) },
-        text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.zuku_tile_body))
-                (1..ZukuTileService.SLOTS.size).forEach { slot ->
-                    val used = Zuku.tileModule(slot)?.let { Zuku.get(it)?.module?.name }
-                    PillButtonQuiet(modifier = Modifier.fillMaxWidth(), onClick = {
-                        choosingTile = false
-                        Zuku.setTile(slot, id)
-                        addTile(context, slot, module.name)
-                    }) {
-                        Text(stringResource(R.string.zuku_tile, slot) + ": " + (used ?: stringResource(R.string.zuku_tile_empty)))
-                    }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = { PillButtonQuiet(onClick = { choosingTile = false }) { Text(stringResource(android.R.string.cancel)) } }
-    )
 }
 
 private fun addWidget(context: Context, id: String) {
     if (!ZukuWidgetProvider.pin(context, id)) Toast.makeText(context, R.string.zuku_widget_by_hand, Toast.LENGTH_LONG).show()
 }
 
-/** Asks Android to put the tile in the shade, where it can be asked. */
-private fun addTile(context: Context, slot: Int, name: String) {
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(
-            ComponentName(context, ZukuTileService.SLOTS[slot - 1]), name,
-            SystemIcon.createWithResource(context, R.drawable.ic_zuku), context.mainExecutor
-        ) {}
-    } else {
-        Toast.makeText(context, context.getString(R.string.zuku_tile_by_hand, slot), Toast.LENGTH_LONG).show()
+/** Gives the module its tile and puts it in the shade. Where that is not to be had, Android asks or the person does it. */
+private suspend fun addTile(context: Context, module: ZukuModule) {
+    fun say(text: String) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    when (ZukuTiles.place(context, module.id)) {
+        ZukuTiles.Placed.YES -> say(context.getString(R.string.zuku_tile_added, module.name))
+        ZukuTiles.Placed.NONE_LEFT -> say(context.getString(R.string.zuku_tile_none_left, ZukuTiles.SLOTS.size))
+        ZukuTiles.Placed.NOT_SHOWN -> {
+            val slot = ZukuTiles.of(module.id)
+            if (slot != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.getSystemService(StatusBarManager::class.java)?.requestAddTileService(
+                    ZukuTiles.component(context, slot), module.name, ZukuTiles.icon(context, module), context.mainExecutor
+                ) {}
+            } else say(context.getString(R.string.zuku_tile_by_hand))
+        }
     }
 }

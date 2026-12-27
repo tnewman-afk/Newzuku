@@ -49,6 +49,7 @@ object ZukuTriggers {
         if (!context.isUserUnlockedCompat() || !started.compareAndSet(false, true)) return
         Zuku.scope.launch {
             arm(context)
+            ZukuTiles.sync(context)
             if (ZukuAccess.linkOn) ZukuLink.open(context, "link")
             Shizuku.addBinderReceivedListenerSticky { Zuku.scope.launch { shizukuStarted() } }
         }

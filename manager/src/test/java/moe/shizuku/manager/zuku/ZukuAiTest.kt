@@ -129,6 +129,57 @@ class ZukuAiTest {
         assertFalse(ZukuLinkServer.same("", ""))
     }
 
+    @Test
+    fun `with full access a connection may go anywhere`() {
+        assertEquals("example.com" to 443, ZukuLinkServer.target("Example.com:443", anywhere = true))
+        assertEquals("example.com" to 8080, ZukuLinkServer.target("example.com:8080", anywhere = true))
+        assertEquals("::1" to 443, ZukuLinkServer.target("[::1]:443", anywhere = true))
+        assertNull(ZukuLinkServer.target("example.com", anywhere = true))
+        assertNull(ZukuLinkServer.target("example.com:99999", anywhere = true))
+        assertNull(ZukuLinkServer.target(":443", anywhere = true))
+        // Without it only to the makers, and only the usual way.
+        assertEquals("api.anthropic.com" to 443, ZukuLinkServer.target("api.anthropic.com:443", anywhere = false))
+        assertNull(ZukuLinkServer.target("example.com:443", anywhere = false))
+        assertNull(ZukuLinkServer.target("api.anthropic.com:80", anywhere = false))
+    }
+
+    // ---- the packages from Termux and Ubuntu
+
+    @Test
+    fun `a package is found in the list with its hash`() {
+        val index = "Package: proot-distro\nFilename: pool/d.deb\nSHA256: 11\n\nPackage: proot\nVersion: 5\nFilename: pool/p.deb\nSHA256: 22\n"
+        assertEquals("pool/p.deb" to "22", ZukuLinux.listed(index, "proot"))
+        assertNull(ZukuLinux.listed(index, "libtalloc"))
+    }
+
+    @Test
+    fun `the newest Ubuntu for this processor is taken`() {
+        val (a, b, c) = listOf("a", "b", "c").map { it.repeat(64) }
+        val sums = "$a *ubuntu-base-24.04.3-base-arm64.tar.gz\n$b *ubuntu-base-24.04.10-base-arm64.tar.gz\n$c *ubuntu-base-24.04.11-base-amd64.tar.gz\n"
+        assertEquals("ubuntu-base-24.04.10-base-arm64.tar.gz" to b, ZukuLinux.newest(sums, "arm64"))
+        assertNull(ZukuLinux.newest(sums, "riscv64"))
+    }
+
+    @Test
+    fun `what is in a Debian package comes out of it`() {
+        val packed = ByteArrayOutputStream().also { out ->
+            org.tukaani.xz.XZOutputStream(out, org.tukaani.xz.LZMA2Options()).use { it.write(tar("./usr/bin/proot", "program".toByteArray())) }
+        }.toByteArray()
+        fun member(name: String, content: ByteArray) =
+            (name.padEnd(16) + "0".padEnd(32) + content.size.toString().padEnd(10) + "`\n").toByteArray() + content + ByteArray(content.size % 2)
+        val deb = "!<arch>\n".toByteArray() + member("debian-binary", "2.0".toByteArray()) + member("data.tar.xz", packed)
+        assertEquals("program", String(ZukuLinux.contents(deb).getValue("./usr/bin/proot")))
+        assertTrue(runCatching { ZukuLinux.contents("nothing".toByteArray()) }.isFailure)
+    }
+
+    @Test
+    fun `a command reaches Linux as it was written`() {
+        assertEquals("exec sh ${ZukuLinux.DIR}/enter.sh 'echo '\\''a'\\'' \$b'", ZukuLinux.command("echo 'a' \$b"))
+        assertTrue("/root/jobs/job-1.log" in ZukuLinux.command("make", "job-1"))
+        // And Android's own shell, in a group that can be ended as a whole.
+        assertTrue(ZukuTools.stoppable("echo 'a'").startsWith("setsid sh -c 'echo '\\''a'\\''' </dev/null &\nP=\$!\n"))
+    }
+
     // ---- the packages from Alpine
 
     private fun gzip(bytes: ByteArray) = ByteArrayOutputStream().also { out -> GZIPOutputStream(out).use { it.write(bytes) } }.toByteArray()
@@ -193,6 +244,7 @@ class ZukuAiTest {
         val guide = ZukuGuide.full()
         ZukuCatalog.steps.forEach { assertTrue(it.id, "\"do\": \"${it.id}\"" in guide) }
         ZukuCatalog.triggers.forEach { assertTrue(it.id, "\"on\": \"${it.id}\"" in guide) }
+        ZukuTools.all.map { it.name }.filter { it != "guide" && it != "get_module" && it != "list_modules" }.forEach { assertTrue(it, "`$it`" in guide) }
         // And its own example is one that would be taken.
         ZukuCodec.decode(guide.substringAfter("## Example").substringBefore("# How to work").trim())
     }

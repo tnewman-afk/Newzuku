@@ -35,9 +35,9 @@ import okhttp3.Request
  * The AI programs that can run on the phone itself: each maker's own command line program, fetched
  * from that maker and signed in to by the person with the account they already have.
  *
- * They run as shell through Shizuku, because an app may not run a program it has downloaded. Their
- * own shells are switched off: whatever they do to the phone goes through [ZukuTools], where it
- * shows on the screen and can be stopped.
+ * They run as shell through Shizuku, because an app may not run a program it has downloaded. What
+ * they do to the phone goes through [ZukuTools], or is asked about and shown by their session, so
+ * that it is on the screen and can be stopped either way.
  */
 enum class ZukuAi(val id: String, val label: String, val maker: String, val source: String) {
     CLAUDE("claude", "Claude", "Anthropic", "downloads.claude.ai"),
@@ -416,7 +416,7 @@ object ZukuAiSetup {
     }
 
     /** Hashes what arrives while it is written, so that what was checked is what is there. */
-    private suspend fun fetch(file: ZukuFile, to: String, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
+    internal suspend fun fetch(file: ZukuFile, to: String, progress: (Int) -> Unit) = withContext(Dispatchers.IO) {
         val process = newShellProcess("umask 077; cat > ${ZukuCatalog.quote(to)}") ?: throw IOException(ZukuRunner.NO_SHIZUKU)
         try {
             val digest = MessageDigest.getInstance(file.algorithm)
@@ -446,7 +446,7 @@ object ZukuAiSetup {
         }
     }
 
-    private fun bytes(url: String): ByteArray = http.newCall(Request.Builder().url(url).build()).execute().use {
+    internal fun bytes(url: String): ByteArray = http.newCall(Request.Builder().url(url).build()).execute().use {
         if (!it.isSuccessful) throw IOException("${it.request.url.host} answered ${it.code}")
         it.body!!.bytes()
     }

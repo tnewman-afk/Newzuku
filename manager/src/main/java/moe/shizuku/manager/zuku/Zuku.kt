@@ -18,6 +18,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -175,6 +176,8 @@ object Zuku {
         draftFile(id).delete()
         reviewed(id)
         changed()
+        // A module that was never accepted is gone with its draft, and may have had a tile already.
+        if (!file(id).exists()) scope.launch { ZukuTiles.remove(context, id) }
     }
 
     /** Puts back the version from before the last change, as a draft to read first. */
@@ -184,8 +187,14 @@ object Zuku {
         changed()
     }
 
+    /** Takes its tile out of the shade too, so this may take a moment. */
+    suspend fun delete(id: String) {
+        ZukuTiles.remove(context, id)
+        forget(id)
+    }
+
     @Synchronized
-    fun delete(id: String) {
+    private fun forget(id: String) {
         listOf(file(id), draftFile(id), beforeFile(id), logFile(id)).forEach { it.delete() }
         reviewed(id)
         prefs.edit().apply {

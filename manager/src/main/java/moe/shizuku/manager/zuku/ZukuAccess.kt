@@ -127,6 +127,11 @@ object ZukuAccess {
         }
     }
 
+    /** Shows something a program does by itself. Whoever calls this says how it ended with [finish]. */
+    internal fun began(title: String, detail: String): Long = ids.incrementAndGet().also { id ->
+        log.update { (it + Action(id, title, detail)).takeLast(KEPT) }
+    }
+
     internal fun finish(id: Long, state: State, output: String, module: String? = null) = log.update { list ->
         list.map { if (it.id == id) it.copy(state = state, output = output.take(8000), module = module) else it }
     }
@@ -153,6 +158,9 @@ object ZukuAccess {
         full -> true
         else -> ask(R.string.zuku_ask_command, command)
     }
+
+    /** Whether a program may touch a file with a tool of its own. It goes by the same setting. */
+    suspend fun allowsFile(what: String): Boolean = full || ask(R.string.zuku_ask_file, what)
 
     suspend fun allowsStopping(what: String): Boolean = ask(R.string.zuku_ask_stop, what)
 

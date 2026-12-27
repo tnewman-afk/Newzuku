@@ -282,10 +282,13 @@
                 android:value="Keeps the connection of the AI the user started or allowed, and shows that it is connected with a button to stop it." />
         </service>
 
+        <!-- Tiles for Zuku Modules. Android wants each of them written down here, so there are some in
+             store. ZukuTiles shows the phone only the ones a module has. The first three were there before
+             the rest, and stay on so that an update does not take them out of anybody's shade. -->
         <service
             android:name=".zuku.ZukuTile1Service"
             android:exported="true"
-            android:label="@string/zuku_tile_1"
+            android:label="@string/zuku_title"
             android:icon="@drawable/ic_zuku"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -295,7 +298,7 @@
         <service
             android:name=".zuku.ZukuTile2Service"
             android:exported="true"
-            android:label="@string/zuku_tile_2"
+            android:label="@string/zuku_title"
             android:icon="@drawable/ic_zuku"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
@@ -305,7 +308,194 @@
         <service
             android:name=".zuku.ZukuTile3Service"
             android:exported="true"
-            android:label="@string/zuku_tile_3"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile4Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile5Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile6Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile7Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile8Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile9Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile10Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile11Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile12Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile13Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile14Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile15Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile16Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile17Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile18Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile19Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
+            android:icon="@drawable/ic_zuku"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+        <service
+            android:name=".zuku.ZukuTile20Service"
+            android:enabled="false"
+            android:exported="true"
+            android:label="@string/zuku_title"
             android:icon="@drawable/ic_zuku"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

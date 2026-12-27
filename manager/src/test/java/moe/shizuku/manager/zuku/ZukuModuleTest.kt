@@ -53,6 +53,67 @@ class ZukuModuleTest {
         assertEquals(module, ZukuCodec.decode(ZukuCodec.encode(module)))
     }
 
+    // ---- the icon
+
+    private val glasses = "<svg viewBox='0 0 24 24' fill='none' stroke='#fff' stroke-width='2'>" +
+        "<circle cx='6' cy='15' r='4'/><circle cx='18' cy='15' r='4'/><path d='M10 15a2 2 0 0 1 4 0'/></svg>"
+
+    @Test
+    fun `a module keeps the icon that was drawn for it`() {
+        val module = ZukuCodec.decode(example).copy(icon = glasses)
+        assertEquals(module, ZukuCodec.decode(ZukuCodec.encode(module)))
+        // An icon changes nothing about what runs, so it is not asked about again.
+        assertEquals(ZukuCodec.fingerprint(module), ZukuCodec.fingerprint(module.copy(icon = "")))
+        assertTrue(ZukuCodec.check(module.copy(icon = "<svg><text>x</text></svg>")).single().startsWith("icon: "))
+    }
+
+    @Test
+    fun `an icon is read shape by shape`() {
+        val picture = ZukuIcon.parse(glasses)
+        assertEquals(3, picture.shapes.size)
+        assertTrue(picture.shapes.all { !it.fill && it.stroke == 2f })
+        assertEquals(24f, picture.width)
+        // Filled and black is what SVG does when nothing is said, and a style counts like an attribute.
+        assertTrue(ZukuIcon.parse("<svg viewBox='0 0 4 4'><rect width='2' height='2'/></svg>").shapes.single().fill)
+        val styled = ZukuIcon.parse("<svg viewBox='0,0,4,4'><g style='fill:none; stroke:red'><rect width='2' height='2' rx='1'/></g></svg>").shapes.single()
+        assertTrue(!styled.fill && styled.stroke == 1f)
+        assertEquals(-960f, ZukuIcon.parse("<svg viewBox='0 -960 960 960'><path d='M80-80h9v9z'/></svg>").top)
+    }
+
+    @Test
+    fun `what an icon cannot have is said`() {
+        fun wrong(inside: String, box: String = "viewBox='0 0 24 24'") = ZukuIcon.problem("<svg $box>$inside</svg>").orEmpty()
+        assertTrue("<text>" in wrong("<text>a</text>"))
+        assertTrue("transform" in wrong("<g transform='scale(2)'><path d='M0 0h9'/></g>"))
+        assertTrue("nothing to see" in wrong("<path d='M0 0h9v9z' fill='none'/>"))
+        assertTrue("begin with M" in wrong("<path d='h9v9z'/>"))
+        assertTrue("viewBox" in wrong("<path d='M0 0h9v9z'/>", "viewBox='0 0 24'"))
+        assertTrue("not a number" in wrong("<circle cx='a' cy='1' r='2'/>"))
+        assertTrue("not an SVG" in ZukuIcon.problem("glasses").orEmpty())
+        assertTrue("<!" in ZukuIcon.problem("<!DOCTYPE svg [<!ENTITY a SYSTEM 'file:///etc/hosts'>]><svg>&a;</svg>").orEmpty())
+        assertEquals(null, ZukuIcon.problem(glasses))
+    }
+
+    // ---- tiles
+
+    @Test
+    fun `each module gets a tile of its own and keeps it`() {
+        assertEquals(1, ZukuTiles.choose("a", listOf(null, null)))
+        assertEquals(2, ZukuTiles.choose("a", listOf(null, "a")))
+        assertEquals(2, ZukuTiles.choose("a", listOf("b", null)))
+        assertEquals(null, ZukuTiles.choose("a", listOf("b", "c")))
+    }
+
+    @Test
+    fun `every tile there is a class for is in the manifest`() {
+        val manifest = java.io.File("src/main/AndroidManifest.xml").readText()
+        ZukuTiles.SLOTS.forEachIndexed { index, tile ->
+            assertEquals("ZukuTile${index + 1}Service", tile.simpleName)
+            assertTrue(tile.simpleName, "\".zuku.${tile.simpleName}\"" in manifest)
+        }
+        assertEquals(ZukuTiles.SLOTS.size, Regex("\\.zuku\\.ZukuTile\\d+Service").findAll(manifest).count())
+    }
+
     @Test
     fun `every step reads as a sentence with the name of the app`() {
         val phone = Phone()

@@ -39,12 +39,14 @@ import moe.shizuku.manager.utils.createChannelCompat
  *
  * The same port passes connections on for the AI programs this app runs itself. They are built for
  * Linux and look for names in a file Android does not have; asked to go through here, Android does
- * the looking up. Only to [HOSTS], so that it is a way to those services and not a way out.
+ * the looking up. With full access to anywhere, as the shell can go there too, and otherwise only to
+ * [HOSTS], so that it is a way to those services and not a way out.
  */
 class ZukuLinkServer(
     private val port: Int,
     private val accepts: (String) -> Boolean,
-    private val answer: suspend (String) -> String?
+    private val answer: suspend (String) -> String?,
+    private val anywhere: () -> Boolean = { false }
 ) {
     private var socket: ServerSocket? = null
     private val slots = Semaphore(MAX_CONNECTIONS)
@@ -184,15 +186,14 @@ class ZukuLinkServer(
             String(Base64.decode(request.headers["proxy-authorization"].orEmpty().removePrefix("Basic ").trim(), Base64.DEFAULT))
         }.getOrDefault("").substringAfter(':')
         if (!accepts(given)) return reply(output, 407, "Proxy Authentication Required")
-        val host = request.path.substringBeforeLast(':').lowercase()
-        if (request.path.substringAfterLast(':') != "443" || !allowed(host)) {
-            Diag.info(TAG, "did not pass on a connection to $host")
+        val (host, port) = target(request.path, anywhere()) ?: run {
+            Diag.info(TAG, "did not pass on a connection to ${request.path}")
             return reply(output, 403, "Forbidden")
         }
         val remote = Socket()
         remote.use {
             try {
-                remote.connect(InetSocketAddress(host, 443), 20_000)
+                remote.connect(InetSocketAddress(host, port), 20_000)
             } catch (e: IOException) {
                 return reply(output, 502, "Bad Gateway")
             }
@@ -221,6 +222,13 @@ class ZukuLinkServer(
             "openai.com", "chatgpt.com",
             "google.com", "googleapis.com", "antigravity.google"
         )
+
+        /** Where a connection asked for as `host:port` goes, or null when it goes nowhere. */
+        internal fun target(asked: String, anywhere: Boolean): Pair<String, Int>? {
+            val host = asked.substringBeforeLast(':').lowercase().removeSurrounding("[", "]")
+            val port = asked.substringAfterLast(':').toIntOrNull()?.takeIf { it in 1..65535 } ?: return null
+            return (host to port).takeIf { host.isNotEmpty() && (anywhere || port == 443 && allowed(host)) }
+        }
 
         internal fun allowed(host: String): Boolean = HOSTS.any { host == it || host.endsWith(".$it") }
 
@@ -254,7 +262,7 @@ object ZukuLink {
             }
             // The usual port, so that a program on a computer keeps working. Any other if it is taken.
             server = listOf(PORT, 0).firstNotNullOfOrNull { port ->
-                runCatching { ZukuLinkServer(port, accepts, mcp::handle).also { it.start() } }
+                runCatching { ZukuLinkServer(port, accepts, mcp::handle) { ZukuAccess.full }.also { it.start() } }
                     .onFailure { Diag.warn("ZukuLink", "could not open port $port", it) }.getOrNull()
             }
         }

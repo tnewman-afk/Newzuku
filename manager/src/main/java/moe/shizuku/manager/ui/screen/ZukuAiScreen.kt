@@ -65,6 +65,7 @@ import moe.shizuku.manager.ui.component.PillButtonQuiet
 import moe.shizuku.manager.ui.component.SegmentedCard
 import moe.shizuku.manager.ui.component.SegmentedColumn
 import moe.shizuku.manager.ui.component.SegmentedListItem
+import moe.shizuku.manager.zuku.Zuku
 import moe.shizuku.manager.zuku.ZukuAccess
 import moe.shizuku.manager.zuku.ZukuAi
 import moe.shizuku.manager.zuku.ZukuAiSetup
@@ -72,6 +73,7 @@ import moe.shizuku.manager.zuku.ZukuChat
 import moe.shizuku.manager.zuku.ZukuChoice
 import moe.shizuku.manager.zuku.ZukuHand
 import moe.shizuku.manager.zuku.ZukuLink
+import moe.shizuku.manager.zuku.ZukuLinux
 import moe.shizuku.manager.zuku.ZukuModel
 import moe.shizuku.manager.zuku.ZukuRelease
 import moe.shizuku.manager.zuku.ZukuSignIn
@@ -115,10 +117,39 @@ internal fun ZukuSetupPage(bottomPadding: Dp, onBack: () -> Unit, onChat: (ZukuA
             }
         }
         ZukuNote(stringResource(R.string.zuku_full_note))
+        LinuxCard()
 
         ZukuHeading(stringResource(R.string.zuku_link))
         LinkCard()
     }
+}
+
+/** The room the AI's Linux takes, and the way to have it back. Nothing until there is one. */
+@Composable
+private fun LinuxCard() {
+    val context = LocalContext.current
+    var size by remember { mutableStateOf<Long?>(null) }
+    var removing by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { size = ZukuLinux.size() }
+    val taken = size ?: return
+    SegmentedColumn {
+        item {
+            SegmentedListItem(
+                headlineContent = { Text(stringResource(R.string.zuku_linux)) },
+                supportingContent = { Text(stringResource(R.string.zuku_linux_body, Formatter.formatFileSize(context, taken))) },
+                trailingContent = { PillButtonQuiet(onClick = { removing = true }) { Text(stringResource(R.string.zuku_remove)) } }
+            )
+        }
+    }
+    if (removing) AppAlertDialog(
+        onDismissRequest = { removing = false },
+        title = { Text(stringResource(R.string.zuku_linux_remove_title)) },
+        text = { Text(stringResource(R.string.zuku_linux_remove_body)) },
+        confirmButton = {
+            PillButton(onClick = { removing = false; size = null; Zuku.scope.launch { ZukuLinux.remove() } }) { Text(stringResource(R.string.zuku_remove)) }
+        },
+        dismissButton = { PillButtonQuiet(onClick = { removing = false }) { Text(stringResource(android.R.string.cancel)) } }
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

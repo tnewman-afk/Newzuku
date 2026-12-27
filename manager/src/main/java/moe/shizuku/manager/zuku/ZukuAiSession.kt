@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -94,9 +95,11 @@ internal class ZukuCli private constructor(val process: Process, private val err
         }
 
         /** Through stdin, so that what is in it is on no command line. */
-        suspend fun write(path: String, text: String) = withContext(Dispatchers.IO) {
+        suspend fun write(path: String, text: String) = write(path, text.toByteArray())
+
+        suspend fun write(path: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
             val process = newShellProcess("umask 077; mkdir -p \"\$(dirname $path)\"; cat > $path") ?: throw IOException(ZukuRunner.NO_SHIZUKU)
-            process.outputStream.use { it.write(text.toByteArray()) }
+            process.outputStream.use { it.write(bytes) }
             process.waitFor()
             process.destroy()
         }
@@ -109,6 +112,29 @@ internal class ZukuCli private constructor(val process: Process, private val err
             ZukuCli(process, errors.takeUnless { together })
         }
     }
+}
+
+/**
+ * What a program does with tools of its own. They do not come through [ZukuTools], so they are
+ * put where the person looks from here.
+ */
+internal class ZukuOwnWork {
+    private class Work(val action: Long, val detail: String)
+
+    private val running = ConcurrentHashMap<String, Work>()
+
+    fun began(id: String, title: String, detail: String) {
+        running[id] = Work(ZukuAccess.began(title, detail), detail)
+    }
+
+    fun detail(id: String?): String = id?.let { running[it] }?.detail.orEmpty()
+
+    fun ended(id: String, state: ZukuAccess.State, output: String) {
+        running.remove(id)?.let { ZukuAccess.finish(it.action, state, output) }
+    }
+
+    /** Nothing more will be heard about what is still open. */
+    fun over() = running.keys.toList().forEach { ended(it, ZukuAccess.State.STOPPED, "") }
 }
 
 /** What a session tells the chat. */
@@ -179,6 +205,7 @@ internal class ClaudeSession private constructor(
 ) : ZukuAiSession {
 
     private val control = ClaudeControl(cli)
+    private val work = ZukuOwnWork()
 
     override var conversation: String? = null
         private set
@@ -212,30 +239,70 @@ internal class ClaudeSession private constructor(
                     "content_block_delta" -> event.child("delta").text("text")?.let(events::text)
                 }
             }
-            // It asks before a tool that is not allowed yet, and only the ones from here are.
+            // It asks before it uses a tool that changes something. The setting answers, or the person.
             "control_request" -> {
                 val request = message.child("request")
                 if (request.text("subtype") != "can_use_tool") return
-                val ours = request.text("tool_name").orEmpty().startsWith("mcp__newzuku__")
-                cli.send(buildJsonObject {
-                    put("type", "control_response")
-                    putJsonObject("response") {
-                        put("subtype", "success")
-                        put("request_id", message.text("request_id"))
-                        putJsonObject("response") {
-                            put("behavior", if (ours) "allow" else "deny")
-                            if (ours) put("updatedInput", request.child("input")) else put("message", "Use the newzuku tools.")
-                        }
+                // In its own time: a person may be asked, and it goes on talking meanwhile.
+                Zuku.scope.launch {
+                    val input = request.child("input")
+                    val name = request.text("tool_name").orEmpty()
+                    val command = input.text("command")
+                    val allowed = when {
+                        name.startsWith(OURS) -> true
+                        command != null -> ZukuAccess.allows(command)
+                        else -> ZukuAccess.allowsFile("$name ${about(input)}")
                     }
-                }.toString())
+                    cli.send(buildJsonObject {
+                        put("type", "control_response")
+                        putJsonObject("response") {
+                            put("subtype", "success")
+                            put("request_id", message.text("request_id"))
+                            putJsonObject("response") {
+                                put("behavior", if (allowed) "allow" else "deny")
+                                if (allowed) put("updatedInput", input) else put("message", "The person said no, or did not answer.")
+                            }
+                        }
+                    }.toString())
+                }
             }
-            "result" -> events.finished(
-                (message.text("result") ?: message.text("subtype")).takeIf { message.text("is_error") == "true" }
-            )
+            "assistant" -> content(message).filter { it.text("type") == "tool_use" }.forEach { use ->
+                val name = use.text("name").orEmpty()
+                if (!name.startsWith(OURS)) work.began(use.text("id").orEmpty(), TITLES[name] ?: name, about(use.child("input")))
+            }
+            "user" -> content(message).filter { it.text("type") == "tool_result" }.forEach { result ->
+                val said = result.text("content") ?: (result["content"] as? JsonArray).orEmpty()
+                    .mapNotNull { (it as? JsonObject)?.text("text") }.joinToString("\n")
+                val state = if (result.text("is_error") == "true") ZukuAccess.State.FAILED else ZukuAccess.State.OK
+                work.ended(result.text("tool_use_id").orEmpty(), state, said)
+            }
+            "result" -> {
+                work.over()
+                events.finished((message.text("result") ?: message.text("subtype")).takeIf { message.text("is_error") == "true" })
+            }
         }
     }
 
+    private fun content(message: JsonObject): List<JsonObject> =
+        (message.child("message")["content"] as? JsonArray).orEmpty().mapNotNull { it as? JsonObject }
+
+    /** What a tool is used on, which each of them has another word for. */
+    private fun about(input: JsonObject): String =
+        listOf("command", "file_path", "path", "url", "query", "pattern").firstNotNullOfOrNull(input::text).orEmpty()
+
     companion object {
+        private const val OURS = "mcp__newzuku__"
+
+        /**
+         * Its own tools beside the ones from here. Its shell is not among them, because it only knows
+         * bash and Android has none: `run_command` and `run_linux` are its shells.
+         */
+        private const val TOOLS = "Read,Write,Edit,WebFetch,WebSearch"
+        private val TITLES = mapOf(
+            "Read" to "Read a file", "Write" to "Write a file", "Edit" to "Change a file",
+            "WebFetch" to "Read a web page", "WebSearch" to "Search the web"
+        )
+
         const val TALK = "--output-format stream-json --verbose --input-format stream-json"
 
         suspend fun start(events: ZukuAiEvents, prompt: String, choice: ZukuChoice, resume: String?): ClaudeSession {
@@ -253,7 +320,7 @@ internal class ClaudeSession private constructor(
             val cli = ZukuCli.start(
                 ZukuAi.CLAUDE,
                 "$TALK --include-partial-messages --permission-prompt-tool stdio --mcp-config $files.mcp.json --strict-mcp-config " +
-                    "--tools WebSearch --allowedTools mcp__newzuku,WebSearch --append-system-prompt-file $files.prompt.md" +
+                    "--tools $TOOLS --allowedTools mcp__newzuku,WebFetch,WebSearch --append-system-prompt-file $files.prompt.md" +
                     (if (choice.model.isEmpty()) "" else " --model ${ZukuCatalog.quote(choice.model)}") +
                     (if (choice.effort.isEmpty()) "" else " --effort ${ZukuCatalog.quote(choice.effort)}") +
                     (resume?.let { " --resume ${ZukuCatalog.quote(it)}" } ?: "")
@@ -264,6 +331,7 @@ internal class ClaudeSession private constructor(
                 cli.read(session::took)
                 val why = cli.trouble()
                 session.control.closed(why)
+                session.work.over()
                 events.ended(why)
             }
             return session
@@ -274,6 +342,7 @@ internal class ClaudeSession private constructor(
 internal class CodexRpc(private val cli: ZukuCli, private val told: suspend (String, JsonObject) -> Unit) {
     private val waiting = ConcurrentHashMap<Int, CompletableDeferred<JsonObject>>()
     private val ids = AtomicInteger()
+    val work = ZukuOwnWork()
 
     suspend fun ask(method: String, params: JsonObjectBuilder.() -> Unit): JsonObject {
         val id = ids.incrementAndGet()
@@ -307,19 +376,44 @@ internal class CodexRpc(private val cli: ZukuCli, private val told: suspend (Str
         }
     }
 
-    /** Its own shell and its own file changes are refused: they would happen out of sight. */
-    private suspend fun answer(id: JsonElement, method: String, params: JsonObject) = cli.send(buildJsonObject {
-        put("id", id)
+    /** It asks before a command or a file change of its own. The setting answers, or the person. */
+    private suspend fun answer(id: JsonElement, method: String, params: JsonObject) {
         when (method) {
-            "mcpServer/elicitation/request" -> putJsonObject("result") {
-                put("action", if (params.text("serverName") == "newzuku") "accept" else "decline")
-                put("content", JsonNull)
+            "mcpServer/elicitation/request" -> reply(id) {
+                putJsonObject("result") {
+                    put("action", if (params.text("serverName") == "newzuku") "accept" else "decline")
+                    put("content", JsonNull)
+                }
             }
-            "item/commandExecution/requestApproval", "item/fileChange/requestApproval" ->
-                putJsonObject("result") { put("decision", "decline") }
-            else -> putJsonObject("error") { put("code", -32601); put("message", "Not supported here.") }
+            // In its own time: a person may be asked, and it goes on talking meanwhile.
+            "item/commandExecution/requestApproval", "item/fileChange/requestApproval" -> Zuku.scope.launch {
+                val about = params.text("command") ?: work.detail(params.text("itemId")).ifEmpty { params.text("reason").orEmpty() }
+                val allowed = if (method.startsWith("item/command")) ZukuAccess.allows(about) else ZukuAccess.allowsFile(about)
+                reply(id) { putJsonObject("result") { put("decision", if (allowed) "accept" else "decline") } }
+            }
+            else -> reply(id) { putJsonObject("error") { put("code", -32601); put("message", "Not supported here.") } }
         }
-    }.toString())
+    }
+
+    private suspend fun reply(id: JsonElement, answer: JsonObjectBuilder.() -> Unit) =
+        cli.send(buildJsonObject { put("id", id); answer() }.toString())
+
+    /** Shows a command or a file change of its own, from when it begins to how it ended. */
+    fun show(method: String, item: JsonObject) {
+        val id = item.text("id") ?: return
+        if (method == "item/started") when (item.text("type")) {
+            "commandExecution" -> work.began(id, "Run a command", item.text("command").orEmpty())
+            "fileChange" -> work.began(id, "Change files", (item["changes"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.text("path") }.joinToString("\n"))
+        } else work.ended(
+            id,
+            when (item.text("status")) {
+                "completed" -> if (item.text("exitCode").let { it == null || it == "0" }) ZukuAccess.State.OK else ZukuAccess.State.FAILED
+                "declined" -> ZukuAccess.State.REFUSED
+                else -> ZukuAccess.State.FAILED
+            },
+            item.text("aggregatedOutput").orEmpty()
+        )
+    }
 
     fun closed(why: String) = waiting.values.forEach { it.completeExceptionally(IOException(why)) }
 }
@@ -349,9 +443,13 @@ internal class CodexSession private constructor(private val cli: ZukuCli, privat
 
     private fun told(method: String, params: JsonObject) {
         when (method) {
-            "item/started" -> if (params.child("item").text("type") == "agentMessage") events.paragraph()
+            "item/started", "item/completed" -> {
+                val item = params.child("item")
+                if (item.text("type") != "agentMessage") rpc.show(method, item) else if (method == "item/started") events.paragraph()
+            }
             "item/agentMessage/delta" -> params.text("delta")?.let(events::text)
             "turn/completed" -> {
+                rpc.work.over()
                 val done = params.child("turn")
                 events.finished(
                     done.child("error").text("message") ?: "It did not finish.".takeIf { done.text("status") == "failed" }
@@ -370,6 +468,7 @@ internal class CodexSession private constructor(private val cli: ZukuCli, privat
                 cli.read(session.rpc::took)
                 val why = cli.trouble()
                 session.rpc.closed(why)
+                session.rpc.work.over()
                 events.ended(why)
             }
             withTimeout(60_000) {
@@ -377,12 +476,13 @@ internal class CodexSession private constructor(private val cli: ZukuCli, privat
                 session.thread = session.rpc.ask(if (resume == null) "thread/start" else "thread/resume") {
                     if (resume != null) put("threadId", resume)
                     put("cwd", ZukuAi.HOME)
+                    // It asks before anything that is not plainly harmless, and [CodexRpc.answer] answers.
                     put("approvalPolicy", "untrusted")
-                    put("sandbox", "read-only")
+                    put("sandbox", "danger-full-access")
                     put("developerInstructions", prompt)
                     putJsonObject("config") {
                         put("web_search", "live")
-                        put("features.shell_tool", false)
+                        put("features.shell_tool", true)
                         putJsonObject("mcp_servers") {
                             putJsonObject("newzuku") {
                                 put("url", ZukuLink.url)
@@ -408,12 +508,13 @@ internal class AntigravitySession private constructor(
 ) : ZukuAiSession {
 
     private var step = -1
+    private val full = ZukuAccess.full
 
     override var conversation: String? = null
         private set
 
-    /** The model is a word on its command line, so another one is another start. */
-    override fun canUse(choice: ZukuChoice): Boolean = choice == used
+    /** The model is a word on its command line and its rights are in a file, so a change of them is another start. */
+    override fun canUse(choice: ZukuChoice): Boolean = choice == used && full == ZukuAccess.full
 
     override suspend fun send(text: String, choice: ZukuChoice) {
         val whole = listOfNotNull(prompt, text).joinToString("\n\n---\n\n")
@@ -458,8 +559,10 @@ internal class AntigravitySession private constructor(
             }.toString())
             ZukuCli.write("${ZukuAi.HOME}/.gemini/antigravity-cli/settings.json", buildJsonObject {
                 putJsonObject("permissions") {
-                    putJsonArray("allow") { add("mcp(newzuku/*)") }
-                    putJsonArray("deny") { add("command(*)"); add("write_file(*)") }
+                    // It cannot ask from here. Files of its own go by the setting, and for commands it has
+                    // run_command and run_linux, where the one question there always is can be asked.
+                    putJsonArray("allow") { add("mcp(newzuku/*)"); if (ZukuAccess.full) add("write_file(*)") }
+                    putJsonArray("deny") { add("command(*)"); if (!ZukuAccess.full) add("write_file(*)") }
                 }
             }.toString())
             val slug = ZukuModels.antigravitySlug(choice, ZukuAiSetup.of(ZukuAi.ANTIGRAVITY).models)
