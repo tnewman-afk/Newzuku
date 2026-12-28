@@ -133,12 +133,10 @@
     <string name="zuku_sign_in_done">Finish</string>
 
     <string name="zuku_model">Model</string>
-    <string name="zuku_model_title">%1$s model</string>
     <string name="zuku_model_default">Default</string>
     <string name="zuku_model_default_body">What %1$s recommends for your account</string>
     <string name="zuku_model_none">The list of models could not be loaded. The default still works.</string>
     <string name="zuku_effort">Reasoning</string>
-    <string name="zuku_effort_body">Higher thinks longer. It gets harder things right, takes more time and uses more of your plan.</string>
     <string name="zuku_effort_default">Default</string>
     <string name="zuku_effort_minimal">Minimal</string>
     <string name="zuku_effort_low">Low</string>
@@ -148,9 +146,80 @@
     <string name="zuku_effort_max">Maximum</string>
 
     <string name="zuku_chat_new">New chat</string>
-    <string name="zuku_chat_hint">Say what you want in your own words. For example: make me a widget that lets Spotify start by itself and use the microphone while it is on.</string>
-    <string name="zuku_chat_hint_edit">Say what you want to change about this module.</string>
-    <string name="zuku_chat_message">Message</string>
+    <string name="zuku_chat_title">Chats</string>
+    <string name="zuku_chat_recent">Your last chats</string>
+    <string name="zuku_chat_hello">What should your phone do?</string>
+    <string name="zuku_chat_hello_body">Say it in your own words. %1$s finds out how your phone does it, tests it and shows you the steps.</string>
+    <string name="zuku_chat_hello_edit">What should change?</string>
+    <string name="zuku_chat_idea_1">A widget that closes the apps running in the background</string>
+    <string name="zuku_chat_idea_2">A switch for the highest refresh rate</string>
+    <string name="zuku_chat_idea_3">Find out what drains my battery</string>
+    <string name="zuku_chat_change_1">Give it an icon that fits better</string>
+    <string name="zuku_chat_change_2">Give it a Quick Settings tile</string>
+    <string name="zuku_chat_change_3">Make it start by itself</string>
+    <string name="zuku_chat_ask_new">Describe what you want</string>
+    <string name="zuku_chat_ask_change">Describe the change</string>
+    <string name="zuku_chat_reply">Reply to %1$s</string>
+    <string name="zuku_chat_not_ready">%1$s is not set up on this phone yet.</string>
+    <string name="zuku_chat_setup">AI settings</string>
+    <string name="zuku_chat_full">Full access</string>
+    <string name="zuku_chat_asks">Asks first</string>
+    <string name="zuku_chat_speak">Speak</string>
+    <string name="zuku_chat_no_voice">This phone has no app that listens</string>
+    <string name="zuku_chat_clear">Clear</string>
+    <string name="zuku_chat_newest">To the newest message</string>
+    <string name="zuku_chat_elsewhere">The AI is still working in another chat</string>
+    <string name="zuku_chat_needs_you">Needs you</string>
+    <string name="zuku_chat_more">More</string>
+    <string name="zuku_chat_copy">Copy</string>
+    <string name="zuku_chat_share">Share</string>
+    <string name="zuku_chat_select_text">Select text</string>
+    <string name="zuku_chat_whole">Show more</string>
+    <string name="zuku_chat_less">Show less</string>
+    <string name="zuku_chat_thinking">Thinking</string>
+    <!-- How long the AI thought, such as "Thought for 12s" -->
+    <string name="zuku_chat_thought">Thought for %1$s</string>
+    <!-- A word for having worked, such as "Cooked", and how long -->
+    <string name="zuku_chat_worked">%1$s for %2$s</string>
+    <string name="zuku_chat_tokens">%1$s tokens</string>
+    <string name="zuku_chat_stopping">Stopping</string>
+    <plurals name="zuku_chat_steps">
+        <item quantity="one">%1$d step done</item>
+        <item quantity="other">%1$d steps done</item>
+    </plurals>
+    <string name="zuku_chat_approved">Approved</string>
+    <string name="zuku_chat_review">Read and approve</string>
+    <string name="zuku_chat_unreadable">What was said in this chat could not be read.</string>
+    <string name="zuku_chat_search">Search chats</string>
+    <string name="zuku_chat_nothing">Nothing matches “%1$s”.</string>
+    <string name="zuku_chat_none">Your chats stay here, on this phone only.</string>
+    <string name="zuku_chat_pinned">Pinned</string>
+    <string name="zuku_chat_today">Today</string>
+    <string name="zuku_chat_yesterday">Yesterday</string>
+    <string name="zuku_chat_week">Last 7 days</string>
+    <string name="zuku_chat_month">Last 30 days</string>
+    <string name="zuku_chat_older">Older</string>
+    <string name="zuku_chat_rename">Rename</string>
+    <string name="zuku_chat_pin">Pin</string>
+    <string name="zuku_chat_unpin">Unpin</string>
+    <string name="zuku_chat_select">Select chats</string>
+    <plurals name="zuku_chat_selected">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="zuku_chat_delete_many">
+        <item quantity="one">Delete %1$d chat?</item>
+        <item quantity="other">Delete %1$d chats?</item>
+    </plurals>
+    <string name="zuku_chat_delete_title">Delete this chat?</string>
+    <string name="zuku_chat_delete_body">This also deletes the AI program\'s own record of it on this phone. Modules it made stay.</string>
+    <string name="zuku_chat_faster">Faster</string>
+    <string name="zuku_chat_smarter">Smarter</string>
+    <string name="zuku_chat_effort_default">%1$s decides how long to think</string>
+    <string name="zuku_chat_effort_low">Quick, for simple things</string>
+    <string name="zuku_chat_effort_medium">A balance of speed and care</string>
+    <string name="zuku_chat_effort_high">Thinks things through</string>
+    <string name="zuku_chat_effort_max">For hard problems. Slower, and uses more of your plan</string>
     <string name="zuku_chat_send">Send</string>
     <string name="zuku_stop">Stop</string>
     <string name="zuku_action_running">Running</string>
@@ -158,7 +227,6 @@
     <string name="zuku_action_failed">Did not work</string>
     <string name="zuku_action_refused">Not allowed</string>
     <string name="zuku_action_stopped">Stopped</string>
-    <string name="zuku_action_module">Tap to read and approve</string>
 
     <string name="zuku_ask_channel">Questions from AI</string>
     <string name="zuku_ask_stop">This would stop Shizuku. Let the AI do it?</string>

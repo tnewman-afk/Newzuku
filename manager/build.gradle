@@ -71,6 +71,8 @@ android {
         }
         resources {
             excludes += ["**"]
+            // Read when an answer of the AI has an "&amp;" in it. Without it that ends the app.
+            pickFirsts += ["org/commonmark/internal/util/entities.txt"]
         }
     }
     androidResources {
@@ -241,6 +243,10 @@ dependencies {
     implementation "com.android.tools.build:apksig:8.13.2"
     implementation "com.google.android.material:material:1.14.0-alpha08"
     implementation "com.squareup.okhttp3:okhttp:4.12.0"
+    // What the AI writes is Markdown.
+    implementation "org.commonmark:commonmark:0.33.0"
+    implementation "org.commonmark:commonmark-ext-gfm-tables:0.33.0"
+    implementation "org.commonmark:commonmark-ext-gfm-strikethrough:0.33.0"
     // The packages the AI's Linux starts from are packed with xz, which Android cannot read.
     implementation "org.tukaani:xz:1.10"
     implementation "com.github.topjohnwu.libsu:core:6.0.0"

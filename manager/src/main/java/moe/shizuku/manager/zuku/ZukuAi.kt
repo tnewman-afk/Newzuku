@@ -75,7 +75,9 @@ data class ZukuModel(
     val label: String,
     val about: String = "",
     val efforts: List<String> = emptyList(),
-    val isDefault: Boolean = false
+    val isDefault: Boolean = false,
+    /** The level it thinks at when nobody chose one, or empty when it does not say. */
+    val effort: String = ""
 )
 
 /** The model and the reasoning level somebody chose. Empty is the program's own default. */
@@ -96,7 +98,8 @@ internal object ZukuModels {
         ZukuModel(
             id = id,
             label = model.text("displayName") ?: id,
-            about = model.text("description").orEmpty(),
+            // What it would cost by the token is of no use to somebody with a plan.
+            about = model.text("description").orEmpty().substringBefore(" · $"),
             efforts = (model["supportedEffortLevels"] as? JsonArray).orEmpty().map { it.toString().trim('"') },
             isDefault = id == "default"
         )
@@ -112,7 +115,8 @@ internal object ZukuModels {
                 about = model.text("description").orEmpty(),
                 efforts = (model["supportedReasoningEfforts"] as? JsonArray).orEmpty()
                     .mapNotNull { (it as? JsonObject)?.text("reasoningEffort") },
-                isDefault = model.text("isDefault") == "true"
+                isDefault = model.text("isDefault") == "true",
+                effort = model.text("defaultReasoningEffort").orEmpty()
             )
         }
 
@@ -173,10 +177,11 @@ object ZukuAiSetup {
     ) {
         val ready: Boolean get() = version != null && signedIn
 
-        /** The reasoning levels of the chosen model, or of the default one. */
-        val efforts: List<String>
-            get() = (models.firstOrNull { it.id == choice.model } ?: models.firstOrNull { it.isDefault } ?: models.firstOrNull())
-                ?.efforts.orEmpty()
+        /** The chosen model, or the default one. */
+        val model: ZukuModel?
+            get() = models.firstOrNull { it.id == choice.model } ?: models.firstOrNull { it.isDefault } ?: models.firstOrNull()
+
+        val efforts: List<String> get() = model?.efforts.orEmpty()
     }
 
     private val context get() = ShizukuApplication.appContext
@@ -207,7 +212,9 @@ object ZukuAiSetup {
 
     /** Looks at what is there. It takes a moment, because each program is asked itself. */
     suspend fun check(ai: ZukuAi) = withContext(Dispatchers.IO) {
-        val version = Zuku.shell("cat ${ai.dir}/version", 10)?.takeIf { it.exitCode == 0 }?.output?.trim()
+        // Without Shizuku nothing can be asked, and what was known before is still the best guess.
+        val asked = Zuku.shell("cat ${ai.dir}/version", 10) ?: return@withContext update(ai) { it.copy(checked = true) }
+        val version = asked.takeIf { it.exitCode == 0 }?.output?.trim()
         val signedIn = version != null && signedIn(ai)
         // Which models there are belongs to the account, and so does the choice of one.
         if (!signedIn) choose(ai, ZukuChoice())

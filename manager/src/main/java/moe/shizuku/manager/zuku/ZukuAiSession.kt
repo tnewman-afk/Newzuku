@@ -140,9 +140,14 @@ internal class ZukuOwnWork {
 /** What a session tells the chat. */
 internal interface ZukuAiEvents {
     fun text(more: String)
+    /** It is thinking. [more] is empty when it only began to, and stays empty when it keeps that to itself. */
+    fun thought(more: String)
+    /** It wrote [more] tokens. */
+    fun tokens(more: Long)
     /** What comes next is a new paragraph and not more of the last one. */
     fun paragraph()
-    fun finished(problem: String?)
+    /** [lost] is whether the problem is that it does not know the conversation it was to go on with. */
+    fun finished(problem: String?, lost: Boolean = false)
     fun ended(why: String)
 }
 
@@ -166,6 +171,16 @@ internal interface ZukuAiSession {
                 ZukuAi.CODEX -> CodexSession.start(events, prompt, resume)
                 ZukuAi.ANTIGRAVITY -> AntigravitySession.start(events, prompt, choice, resume)
             }
+
+        /** Deletes what the programs themselves keep of [conversations]. */
+        suspend fun forget(conversations: Collection<String>) {
+            val ids = conversations.filter(CONVERSATION::matches).ifEmpty { return }
+            val names = ids.joinToString(" -o ") { "-name '*$it*'" }
+            Zuku.shell("find ${ZukuAi.HOME} -depth \\( $names \\) -exec rm -rf {} +", 60)
+        }
+
+        /** Long enough that it can be the name of nothing else. */
+        private val CONVERSATION = Regex("[0-9A-Za-z-]{16,64}")
     }
 }
 
@@ -235,8 +250,14 @@ internal class ClaudeSession private constructor(
             "stream_event" -> {
                 val event = message.child("event")
                 when (event.text("type")) {
-                    "content_block_start" -> events.paragraph()
-                    "content_block_delta" -> event.child("delta").text("text")?.let(events::text)
+                    "content_block_start" ->
+                        if (event.child("content_block").text("type") == "thinking") events.thought("") else events.paragraph()
+                    "content_block_delta" -> event.child("delta").let { delta ->
+                        delta.text("text")?.let(events::text)
+                        delta.text("thinking")?.let(events::thought)
+                    }
+                    "content_block_stop" -> events.paragraph()
+                    "message_delta" -> events.tokens(event.child("usage").long("output_tokens"))
                 }
             }
             // It asks before it uses a tool that changes something. The setting answers, or the person.
@@ -278,7 +299,11 @@ internal class ClaudeSession private constructor(
             }
             "result" -> {
                 work.over()
-                events.finished((message.text("result") ?: message.text("subtype")).takeIf { message.text("is_error") == "true" })
+                val errors = (message["errors"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonPrimitive)?.content }
+                events.finished(
+                    (message.text("result")?.ifBlank { null } ?: errors.firstOrNull() ?: message.text("subtype")).takeIf { message.text("is_error") == "true" },
+                    lost = errors.any { it.startsWith(LOST) }
+                )
             }
         }
     }
@@ -292,6 +317,7 @@ internal class ClaudeSession private constructor(
 
     companion object {
         private const val OURS = "mcp__newzuku__"
+        private const val LOST = "No conversation found"
 
         /**
          * Its own tools beside the ones from here. Its shell is not among them, because it only knows
@@ -432,6 +458,7 @@ internal class CodexSession private constructor(private val cli: ZukuCli, privat
             putJsonArray("input") { add(buildJsonObject { put("type", "text"); put("text", text) }) }
             if (choice.model.isNotEmpty()) put("model", choice.model)
             if (choice.effort.isNotEmpty()) put("effort", choice.effort)
+            put("summary", "auto")
         }.child("turn").text("id").orEmpty()
     }
 
@@ -445,9 +472,17 @@ internal class CodexSession private constructor(private val cli: ZukuCli, privat
         when (method) {
             "item/started", "item/completed" -> {
                 val item = params.child("item")
-                if (item.text("type") != "agentMessage") rpc.show(method, item) else if (method == "item/started") events.paragraph()
+                val began = method == "item/started"
+                when (item.text("type")) {
+                    "agentMessage" -> if (began) events.paragraph()
+                    "reasoning" -> if (began) events.thought("") else events.paragraph()
+                    else -> rpc.show(method, item)
+                }
             }
             "item/agentMessage/delta" -> params.text("delta")?.let(events::text)
+            "item/reasoning/summaryTextDelta" -> params.text("delta")?.let(events::thought)
+            "item/reasoning/summaryPartAdded" -> if (params.long("summaryIndex") > 0) events.thought("\n\n")
+            "thread/tokenUsage/updated" -> events.tokens(params.child("tokenUsage").child("last").long("outputTokens"))
             "turn/completed" -> {
                 rpc.work.over()
                 val done = params.child("turn")
@@ -471,28 +506,34 @@ internal class CodexSession private constructor(private val cli: ZukuCli, privat
                 session.rpc.work.over()
                 events.ended(why)
             }
-            withTimeout(60_000) {
-                session.rpc.hello()
-                session.thread = session.rpc.ask(if (resume == null) "thread/start" else "thread/resume") {
-                    if (resume != null) put("threadId", resume)
-                    put("cwd", ZukuAi.HOME)
-                    // It asks before anything that is not plainly harmless, and [CodexRpc.answer] answers.
-                    put("approvalPolicy", "untrusted")
-                    put("sandbox", "danger-full-access")
-                    put("developerInstructions", prompt)
-                    putJsonObject("config") {
-                        put("web_search", "live")
-                        put("features.shell_tool", true)
-                        putJsonObject("mcp_servers") {
-                            putJsonObject("newzuku") {
-                                put("url", ZukuLink.url)
-                                putJsonObject("http_headers") { put("Authorization", "Bearer ${ZukuLink.ownToken}") }
-                                put("tool_timeout_sec", 660)
-                                put("default_tools_approval_mode", "approve")
+            try {
+                withTimeout(60_000) {
+                    session.rpc.hello()
+                    session.thread = session.rpc.ask(if (resume == null) "thread/start" else "thread/resume") {
+                        if (resume != null) put("threadId", resume)
+                        put("cwd", ZukuAi.HOME)
+                        // It asks before anything that is not plainly harmless, and [CodexRpc.answer] answers.
+                        put("approvalPolicy", "untrusted")
+                        put("sandbox", "danger-full-access")
+                        put("developerInstructions", prompt)
+                        putJsonObject("config") {
+                            put("web_search", "live")
+                            put("features.shell_tool", true)
+                            putJsonObject("mcp_servers") {
+                                putJsonObject("newzuku") {
+                                    put("url", ZukuLink.url)
+                                    putJsonObject("http_headers") { put("Authorization", "Bearer ${ZukuLink.ownToken}") }
+                                    put("tool_timeout_sec", 660)
+                                    put("default_tools_approval_mode", "approve")
+                                }
                             }
                         }
-                    }
-                }.child("thread").string("id")
+                    }.child("thread").string("id")
+                }
+            } catch (e: Exception) {
+                // Nobody else knows of it yet, and it would stay for as long as the app does.
+                cli.close()
+                throw e
             }
             return session
         }

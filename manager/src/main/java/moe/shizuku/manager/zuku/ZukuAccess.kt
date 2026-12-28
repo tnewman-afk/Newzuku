@@ -42,6 +42,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.Serializable
 import moe.shizuku.manager.R
 import moe.shizuku.manager.ShizukuApplication
 import moe.shizuku.manager.start.StopGuard
@@ -92,8 +93,10 @@ object ZukuAccess {
 
     // ---- what it did
 
+    @Serializable
     enum class State { RUNNING, OK, FAILED, REFUSED, STOPPED }
 
+    @Serializable
     data class Action(
         val id: Long,
         val title: String,
@@ -101,10 +104,14 @@ object ZukuAccess {
         val output: String = "",
         val state: State = State.RUNNING,
         /** The module this action wrote, to open from here. */
-        val module: String? = null
+        val module: String? = null,
+        val began: Long = System.currentTimeMillis(),
+        /** How long it took, once it is over. */
+        val ms: Long = 0
     )
 
-    private val ids = AtomicLong()
+    /** From the clock, so that no two have the same one: conversations keep them for longer than this process lives. */
+    private val ids = AtomicLong(System.currentTimeMillis())
     private val log = MutableStateFlow<List<Action>>(emptyList())
     val actions = log.asStateFlow()
 
@@ -133,7 +140,10 @@ object ZukuAccess {
     }
 
     internal fun finish(id: Long, state: State, output: String, module: String? = null) = log.update { list ->
-        list.map { if (it.id == id) it.copy(state = state, output = output.take(8000), module = module) else it }
+        list.map {
+            if (it.id == id) it.copy(state = state, output = output.take(8000), module = module, ms = System.currentTimeMillis() - it.began)
+            else it
+        }
     }
 
     /** Whether something it was asked for is being done at this moment. */
@@ -167,7 +177,7 @@ object ZukuAccess {
     private suspend fun ask(text: Int, command: String): Boolean = oneAtATime.withLock {
         val asked = Question(context.getString(text), command, CompletableDeferred())
         question.value = asked
-        show(asked)
+        if (!ZukuChat.asksHere) show(asked)
         try {
             // Nobody there is a no.
             withTimeoutOrNull(ASK_MS) { asked.answer.await() } == true
@@ -175,6 +185,11 @@ object ZukuAccess {
             question.value = null
             context.getSystemService(NotificationManager::class.java)?.cancel(ASK_ID)
         }
+    }
+
+    /** Somebody left the chat without an answer to the question in it, so it goes after them. */
+    fun remind() {
+        question.value?.let(::show)
     }
 
     private fun show(asked: Question) {

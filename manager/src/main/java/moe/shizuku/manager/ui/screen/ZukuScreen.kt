@@ -41,6 +41,8 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +58,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ui.chat.ZukuChatPage
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.ExpressiveCard
 import moe.shizuku.manager.ui.component.ExpressiveSwitch
@@ -78,6 +81,8 @@ import moe.shizuku.manager.zuku.ZukuNavigation
 import moe.shizuku.manager.zuku.ZukuRunActivity
 import moe.shizuku.manager.zuku.ZukuRunner
 import moe.shizuku.manager.zuku.ZukuStep
+import moe.shizuku.manager.zuku.ZukuThread
+import moe.shizuku.manager.zuku.ZukuThreads
 import moe.shizuku.manager.zuku.ZukuTiles
 import moe.shizuku.manager.zuku.ZukuTree
 import moe.shizuku.manager.zuku.ZukuWidgetProvider
@@ -91,10 +96,35 @@ internal sealed interface ZukuPage {
     data object Chat : ZukuPage
 }
 
+/** Turning the phone keeps somebody where they are. Only what is being edited is not kept. */
+private val PagesSaver = listSaver<List<ZukuPage>, String>(
+    save = { pages ->
+        pages.mapNotNull { page ->
+            when (page) {
+                ZukuPage.List -> "list"
+                ZukuPage.Setup -> "setup"
+                ZukuPage.Chat -> "chat"
+                is ZukuPage.Module -> "module:${page.id}"
+                is ZukuPage.Edit -> null
+            }
+        }
+    },
+    restore = { saved ->
+        saved.map { page ->
+            when (page) {
+                "setup" -> ZukuPage.Setup
+                "chat" -> ZukuPage.Chat
+                "list" -> ZukuPage.List
+                else -> ZukuPage.Module(page.removePrefix("module:"))
+            }
+        }
+    }
+)
+
 /** Zuku Modules, over the whole Modules tab. */
 @Composable
 fun ZukuModulesScreen(active: Boolean, bottomPadding: Dp, onBack: () -> Unit) {
-    var pages by remember { mutableStateOf<List<ZukuPage>>(listOf(ZukuPage.List)) }
+    var pages by rememberSaveable(stateSaver = PagesSaver) { mutableStateOf(listOf(ZukuPage.List)) }
     val open: (ZukuPage) -> Unit = { pages = pages + it }
     val back: () -> Unit = { if (pages.size > 1) pages = pages.dropLast(1) else onBack() }
     BackHandler(enabled = active, onBack = back)
@@ -108,28 +138,39 @@ fun ZukuModulesScreen(active: Boolean, bottomPadding: Dp, onBack: () -> Unit) {
     }
     LaunchedEffect(Unit) { withContext(Dispatchers.IO) { runCatching { ZukuApps.all() } } }
 
-    /** To the AI: straight to the chat with one that is ready, and to the setup without. */
+    val scope = rememberCoroutineScope()
+
+    /** To the AI: straight to the chat, and to the setup for whoever never had one. */
     val ask: (String?) -> Unit = { module ->
-        val chat = ZukuChat.state.value
-        val ready = ZukuAiSetup.last?.takeIf { ZukuAiSetup.of(it).ready }
-        if (chat.ai != null && chat.module == module && chat.items.isNotEmpty()) open(ZukuPage.Chat)
-        else if (ready != null) { ZukuChat.begin(ready, module); open(ZukuPage.Chat) }
-        else { zukuAskAbout = module; open(ZukuPage.Setup) }
+        val state = ZukuChat.state.value
+        val live = state.live?.let { state.talks[it] }
+        // The one that was used last was ready then. If it is not any more, the chat says so.
+        val ai = ZukuAiSetup.last
+        when {
+            ai == null -> { zukuAskAbout = module; open(ZukuPage.Setup) }
+            module != null -> scope.launch { ZukuChat.openAbout(module, ai); open(ZukuPage.Chat) }
+            // Whoever comes back while it works wants to see how it is getting on.
+            live != null -> { ZukuChat.open(live.thread); open(ZukuPage.Chat) }
+            else -> { ZukuChat.begin(ai); open(ZukuPage.Chat) }
+        }
     }
 
     val page = pages.last()
     key(page) {
         when (page) {
-            ZukuPage.List -> ZukuListPage(bottomPadding, back, open, ask)
+            ZukuPage.List -> ZukuListPage(bottomPadding, back, open, ask) { thread -> ZukuChat.open(thread); open(ZukuPage.Chat) }
             is ZukuPage.Module -> ZukuModulePage(page.id, bottomPadding, back, open, ask)
             is ZukuPage.Edit -> ZukuEditPage(page.module, bottomPadding, back) { saved ->
                 pages = listOf(ZukuPage.List, ZukuPage.Module(saved))
             }
             ZukuPage.Setup -> ZukuSetupPage(bottomPadding, back) { ai ->
-                ZukuChat.begin(ai, zukuAskAbout)
-                pages = pages.dropLast(1) + ZukuPage.Chat
+                ZukuAiSetup.last = ai
+                val now = ZukuChat.state.value.talk
+                if (ZukuPage.Chat !in pages || now == null || !now.isEmpty) ZukuChat.begin(ai, zukuAskAbout) else ZukuChat.use(ai)
+                zukuAskAbout = null
+                pages = pages.filter { it != ZukuPage.Setup && it != ZukuPage.Chat } + ZukuPage.Chat
             }
-            ZukuPage.Chat -> ZukuChatPage(back, onSetup = { open(ZukuPage.Setup) }, onModule = { open(ZukuPage.Module(it)) })
+            ZukuPage.Chat -> ZukuChatPage(active, onLeave = { pages = listOf(ZukuPage.List) }, onSetup = { open(ZukuPage.Setup) }, onModule = { open(ZukuPage.Module(it)) })
         }
     }
 }
@@ -172,9 +213,15 @@ internal fun ZukuHeading(text: String) =
 internal fun ZukuNote(text: String) =
     Text(text, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
+/** How many of the last conversations are on the page. The others are in the chat's own list. */
+private const val RECENT = 3
+
 @Composable
-private fun ZukuListPage(bottomPadding: Dp, onBack: () -> Unit, open: (ZukuPage) -> Unit, ask: (String?) -> Unit) {
+private fun ZukuListPage(
+    bottomPadding: Dp, onBack: () -> Unit, open: (ZukuPage) -> Unit, ask: (String?) -> Unit, onThread: (ZukuThread) -> Unit
+) {
     val changes by Zuku.changes.collectAsState()
+    val threads by ZukuThreads.list.collectAsState()
     var entries by remember { mutableStateOf<List<Zuku.Entry>?>(null) }
     LaunchedEffect(changes) { entries = withContext(Dispatchers.IO) { Zuku.list() } }
 
@@ -195,6 +242,21 @@ private fun ZukuListPage(bottomPadding: Dp, onBack: () -> Unit, open: (ZukuPage)
             body = stringResource(R.string.zuku_make_by_hand_body),
             onClick = { open(ZukuPage.Edit(ZukuModule(id = "", name = ""))) }
         )
+        val recent = threads.orEmpty().take(RECENT)
+        if (recent.isNotEmpty()) {
+            ZukuHeading(stringResource(R.string.zuku_chat_recent))
+            key(recent) { SegmentedColumn {
+                recent.forEach { thread ->
+                    item {
+                        SegmentedListItem(
+                            headlineContent = { Text(thread.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                            supportingContent = { Text("${thread.ai.label}, ${DateUtils.getRelativeTimeSpanString(thread.updated)}") },
+                            onClick = { onThread(thread) }
+                        )
+                    }
+                }
+            } }
+        }
         val list = entries ?: return@ZukuFrame
         ZukuHeading(stringResource(R.string.zuku_yours))
         if (list.isEmpty()) ZukuNote(stringResource(R.string.zuku_none))
@@ -237,7 +299,7 @@ private fun zukuStatus(entry: Zuku.Entry): String = when {
 
 /** The switch of a switch and the button of an action. The question about Shizuku comes first. */
 @Composable
-private fun ZukuRunControl(entry: Zuku.Entry) {
+internal fun ZukuRunControl(entry: Zuku.Entry) {
     val context = LocalContext.current
     val go = { on: Boolean ->
         val steps = if (on) entry.module.steps else entry.module.undo

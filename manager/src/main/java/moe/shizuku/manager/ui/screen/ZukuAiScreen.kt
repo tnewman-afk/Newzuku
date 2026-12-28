@@ -9,35 +9,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.Stop
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,19 +24,20 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import kotlinx.coroutines.launch
 import moe.shizuku.manager.R
+import moe.shizuku.manager.ui.chat.ChatTheme
+import moe.shizuku.manager.ui.chat.ModelSheet
+import moe.shizuku.manager.ui.chat.effortName
+import moe.shizuku.manager.ui.chat.modelName
 import moe.shizuku.manager.ui.component.AppAlertDialog
 import moe.shizuku.manager.ui.component.PillButton
 import moe.shizuku.manager.ui.component.PillButtonQuiet
@@ -70,11 +49,9 @@ import moe.shizuku.manager.zuku.ZukuAccess
 import moe.shizuku.manager.zuku.ZukuAi
 import moe.shizuku.manager.zuku.ZukuAiSetup
 import moe.shizuku.manager.zuku.ZukuChat
-import moe.shizuku.manager.zuku.ZukuChoice
 import moe.shizuku.manager.zuku.ZukuHand
 import moe.shizuku.manager.zuku.ZukuLink
 import moe.shizuku.manager.zuku.ZukuLinux
-import moe.shizuku.manager.zuku.ZukuModel
 import moe.shizuku.manager.zuku.ZukuRelease
 import moe.shizuku.manager.zuku.ZukuSignIn
 import rikka.core.util.ClipboardUtils
@@ -111,7 +88,7 @@ internal fun ZukuSetupPage(bottomPadding: Dp, onBack: () -> Unit, onChat: (ZukuA
                     onSwitchChange = { wanted ->
                         // Giving more is a person's to do. Taking it away is anybody's.
                         val change = { full = wanted; ZukuAccess.full = wanted }
-                        if (wanted && ZukuAccess.busy) hand.only(context, change) else change()
+                        if (wanted && (ZukuAccess.busy || ZukuChat.state.value.working)) hand.only(context, change) else change()
                     }
                 )
             }
@@ -261,79 +238,12 @@ private fun ModelRow(ai: ZukuAi, state: ZukuAiSetup.State) {
         Text(stringResource(R.string.zuku_model), style = MaterialTheme.typography.labelLarge)
         Text(modelLine(state), color = MaterialTheme.colorScheme.primary)
     }
-    if (choosing) ModelDialog(ai) { choosing = false }
+    if (choosing) ChatTheme { ModelSheet(ai, { choosing = false }) }
 }
 
 @Composable
-private fun modelLine(state: ZukuAiSetup.State): String {
-    val model = state.models.firstOrNull { it.id == state.choice.model }?.label
-        ?: state.choice.label.ifEmpty { state.choice.model }.ifEmpty { stringResource(R.string.zuku_model_default) }
-    return if (state.choice.effort.isEmpty()) model else "$model, ${effortName(state.choice.effort)}"
-}
-
-@Composable
-private fun effortName(effort: String): String = when (effort) {
-    "minimal" -> stringResource(R.string.zuku_effort_minimal)
-    "low" -> stringResource(R.string.zuku_effort_low)
-    "medium" -> stringResource(R.string.zuku_effort_medium)
-    "high" -> stringResource(R.string.zuku_effort_high)
-    "xhigh" -> stringResource(R.string.zuku_effort_xhigh)
-    "max" -> stringResource(R.string.zuku_effort_max)
-    else -> effort.replaceFirstChar { it.uppercase() }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-internal fun ModelDialog(ai: ZukuAi, onDismiss: () -> Unit) {
-    val states by ZukuAiSetup.state.collectAsState()
-    val state = states.getValue(ai)
-    LaunchedEffect(ai) { ZukuAiSetup.loadModels(ai) }
-    val choose = { model: ZukuModel? ->
-        // A level the new model does not have would be refused by it, so it goes back to the default.
-        val efforts = (model ?: state.models.firstOrNull { it.isDefault })?.efforts.orEmpty()
-        ZukuAiSetup.choose(ai, ZukuChoice(model?.id.orEmpty(), state.choice.effort.takeIf { it in efforts }.orEmpty(), model?.label.orEmpty()))
-    }
-    AppAlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(R.string.zuku_model_title, ai.label)) },
-        text = {
-            Column(Modifier.heightIn(max = 520.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(stringResource(R.string.zuku_model), style = MaterialTheme.typography.labelLarge)
-                if (state.loadingModels) LinearWavyProgressIndicator(Modifier.fillMaxWidth())
-                ModelChoice(stringResource(R.string.zuku_model_default), stringResource(R.string.zuku_model_default_body, ai.maker), state.choice.model.isEmpty()) { choose(null) }
-                state.models.filter { it.id != "default" }.forEach { model ->
-                    ModelChoice(model.label, model.about, state.choice.model == model.id) { choose(model) }
-                }
-                if (!state.loadingModels && state.models.isEmpty()) Text(stringResource(R.string.zuku_model_none))
-                if (state.efforts.isNotEmpty()) {
-                    Text(stringResource(R.string.zuku_effort), Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelLarge)
-                    Text(stringResource(R.string.zuku_effort_body), style = MaterialTheme.typography.bodySmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        (listOf("") + state.efforts).forEach { effort ->
-                            FilterChip(
-                                selected = state.choice.effort == effort,
-                                onClick = { ZukuAiSetup.choose(ai, state.choice.copy(effort = effort)) },
-                                label = { Text(if (effort.isEmpty()) stringResource(R.string.zuku_effort_default) else effortName(effort)) }
-                            )
-                        }
-                    }
-                }
-            }
-        },
-        confirmButton = { PillButton(onClick = onDismiss) { Text(stringResource(android.R.string.ok)) } }
-    )
-}
-
-@Composable
-private fun ModelChoice(label: String, about: String, chosen: Boolean, onClick: () -> Unit) = Surface(
-    onClick = onClick, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth(),
-    color = if (chosen) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
-) {
-    Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
-        if (about.isNotBlank()) Text(about, style = MaterialTheme.typography.bodySmall)
-    }
-}
+private fun modelLine(state: ZukuAiSetup.State): String =
+    if (state.choice.effort.isEmpty()) modelName(state) else "${modelName(state)}, ${effortName(state.choice.effort)}"
 
 /** The way in for an AI that runs somewhere else: another app, or a computer over USB. */
 @Composable
@@ -376,103 +286,4 @@ private fun LinkCard() {
             }
         }
     } }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-internal fun ZukuChatPage(onBack: () -> Unit, onSetup: () -> Unit, onModule: (String) -> Unit) {
-    val chat by ZukuChat.state.collectAsState()
-    val actions by ZukuAccess.actions.collectAsState()
-    val states by ZukuAiSetup.state.collectAsState()
-    val ai = chat.ai ?: return onBack()
-    var text by rememberSaveable { mutableStateOf("") }
-    var choosing by remember { mutableStateOf(false) }
-    val list = rememberLazyListState()
-    LaunchedEffect(chat.items.size, (chat.items.lastOrNull() as? ZukuChat.Item.Ai)?.text?.length) {
-        if (chat.items.isNotEmpty()) list.scrollToItem(chat.items.size)
-    }
-
-    Column(Modifier.fillMaxSize().imePadding()) {
-        TopAppBar(
-            title = {
-                Column(Modifier.clickable { choosing = true }) {
-                    Text(ai.label, style = MaterialTheme.typography.titleMedium)
-                    Text(modelLine(states.getValue(ai)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            },
-            windowInsets = watchTopAppBarInsets(),
-            navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.zuku_back)) } },
-            actions = {
-                if (chat.items.isNotEmpty() && !chat.working) PillButtonQuiet(onClick = { ZukuChat.begin(ai, chat.module) }) { Text(stringResource(R.string.zuku_chat_new)) }
-                IconButton(onClick = onSetup) { Icon(Icons.Outlined.Settings, contentDescription = stringResource(R.string.zuku_ai_settings)) }
-            }
-        )
-        LazyColumn(
-            Modifier.weight(1f).fillMaxWidth(), state = list,
-            contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            if (chat.items.isEmpty()) item { ZukuNote(stringResource(if (chat.module == null) R.string.zuku_chat_hint else R.string.zuku_chat_hint_edit)) }
-            items(chat.items) { item ->
-                when (item) {
-                    is ZukuChat.Item.User -> Row(Modifier.fillMaxWidth().padding(start = 40.dp), horizontalArrangement = Arrangement.End) {
-                        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.primaryContainer) {
-                            Text(item.text, Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-                        }
-                    }
-                    is ZukuChat.Item.Ai -> SelectionContainer { Text(item.text, style = MaterialTheme.typography.bodyLarge) }
-                    is ZukuChat.Item.Problem -> SelectionContainer { Text(item.text, color = MaterialTheme.colorScheme.error) }
-                    is ZukuChat.Item.Did -> actions.firstOrNull { it.id == item.action }?.let { ActionCard(it, onModule) }
-                }
-            }
-            item { if (chat.working) LinearWavyProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp)) }
-        }
-        Row(
-            // The tab bar is not there on this page, so only what the phone itself draws is kept clear.
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 16.dp, end = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f)) { ZukuText(text, stringResource(R.string.zuku_chat_message)) { text = it } }
-            if (chat.working) IconButton(onClick = { ZukuChat.stop() }) {
-                Icon(Icons.Outlined.Stop, contentDescription = stringResource(R.string.zuku_stop), tint = MaterialTheme.colorScheme.error)
-            } else IconButton(enabled = text.isNotBlank(), onClick = { ZukuChat.send(text); text = "" }) {
-                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = stringResource(R.string.zuku_chat_send))
-            }
-        }
-    }
-    if (choosing) ModelDialog(ai) { choosing = false }
-}
-
-/** One thing it did, closed to a line and open to the command and what came back. */
-@Composable
-private fun ActionCard(action: ZukuAccess.Action, onModule: (String) -> Unit) {
-    var open by remember(action.id) { mutableStateOf(false) }
-    Surface(
-        onClick = { action.module?.let(onModule) ?: run { open = !open } },
-        shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerHigh, modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(action.title, style = MaterialTheme.typography.bodyMedium)
-            val failed = action.state == ZukuAccess.State.FAILED || action.state == ZukuAccess.State.REFUSED
-            Text(
-                stringResource(
-                    when {
-                        action.module != null -> R.string.zuku_action_module
-                        action.state == ZukuAccess.State.RUNNING -> R.string.zuku_action_running
-                        action.state == ZukuAccess.State.OK -> R.string.zuku_action_ok
-                        action.state == ZukuAccess.State.REFUSED -> R.string.zuku_action_refused
-                        action.state == ZukuAccess.State.STOPPED -> R.string.zuku_action_stopped
-                        else -> R.string.zuku_action_failed
-                    }
-                ),
-                style = MaterialTheme.typography.labelMedium,
-                color = if (failed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
-            )
-            if (open) SelectionContainer {
-                Text(
-                    listOf(action.detail, action.output).filter { it.isNotBlank() }.joinToString("\n\n"),
-                    style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace
-                )
-            }
-        }
-    }
 }

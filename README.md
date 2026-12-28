@@ -240,7 +240,8 @@ The logo and every icon come from [`tools/make_brand.py`](tools/make_brand.py).
 
 ## License
 
-[Apache 2.0](LICENSE). The API in `api/` is [MIT](api/LICENSE).
+[Apache 2.0](LICENSE). The API in `api/` is [MIT](api/LICENSE). The typeface of the AI chat, Geist, is
+under the [SIL Open Font License](licenses/Geist-OFL.txt).
 
 The original project's README asks forks not to use its package name, its permission names or its
 icon. Newzuku has its own name and icon. It does use the package and permission names, because they
