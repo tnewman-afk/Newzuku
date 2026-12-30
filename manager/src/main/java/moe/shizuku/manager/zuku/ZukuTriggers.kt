@@ -241,7 +241,8 @@ class ZukuWatchService : Service() {
             val process = newShellProcess(code)
             if (process != null) {
                 // Cancelling a coroutine does not wake a read, and closing the process under it does.
-                val watch = scope.launch { try { kotlinx.coroutines.awaitCancellation() } finally { process.destroy() } }
+                // When Shizuku stops, the process is gone already and says so by throwing.
+                val watch = scope.launch { try { kotlinx.coroutines.awaitCancellation() } finally { runCatching { process.destroy() } } }
                 val parent = kotlinx.coroutines.currentCoroutineContext()[Job]
                 val link = parent?.invokeOnCompletion { watch.cancel() }
                 try {
@@ -252,7 +253,7 @@ class ZukuWatchService : Service() {
                             if (line.isNotBlank()) ZukuTriggers.fire(entry, trigger, line.trim().take(500))
                         }
                     }
-                } catch (e: java.io.IOException) {
+                } catch (e: Exception) {
                     Diag.info(TAG, "the watcher of $id ended: ${e.message}")
                 } finally {
                     link?.dispose()
