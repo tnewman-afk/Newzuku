@@ -80,7 +80,8 @@ internal fun Drawer(open: Boolean, active: Boolean, onOpen: (Boolean) -> Unit, s
     BoxWithConstraints(Modifier.fillMaxSize().background(colors.page)) {
         val width = minOf(maxWidth * 0.84f, 360.dp)
         val px = with(LocalDensity.current) { width.toPx() }
-        val at = remember { Animatable(if (open) 1f else 0f) }
+        // The spring may not go past open or shut: a corner smaller than nothing ends the app.
+        val at = remember { Animatable(if (open) 1f else 0f).apply { updateBounds(0f, 1f) } }
         val motion = spring<Float>(dampingRatio = 0.92f, stiffness = 420f)
         LaunchedEffect(open) {
             if (open) focus.clearFocus()
